@@ -21,6 +21,7 @@ mask_zoom_signed (10 (2s - 1)), mask_zoom_pts (the paper's soft encoding plus a 
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -51,7 +52,11 @@ def main():
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
 
-    sam = SamRunner()
+    if os.environ.get("SAM_BACKEND") == "sam3":
+        from sodsam.sam3_prompting import Sam3Runner
+        sam = Sam3Runner()
+    else:
+        sam = SamRunner()
     for ds in args.datasets:
         # one (prompt, margin, subdir) per output directory
         runs = []

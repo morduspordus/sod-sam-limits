@@ -25,6 +25,8 @@ SIGNED_LOGIT = 10.0
 
 
 class SamRunner:
+    MASK_SIZE = 256   # side of the low-res mask prompt (SAM 2: 1024 / 16 * 4)
+
     def __init__(self, checkpoint=SAM2_CKPT, cfg=SAM2_CFG, device="cuda"):
         from sam2.build_sam import build_sam2
         from sam2.sam2_image_predictor import SAM2ImagePredictor
@@ -53,7 +55,7 @@ class SamRunner:
         negative point at the interior-most pixel of its complement (sod_points).
         multimask=False: SAM's single-mask output (1,H,W) instead.
         """
-        m = np.array(Image.fromarray(sod_map.astype(np.uint8)).resize((256, 256), Image.NEAREST))
+        m = np.array(Image.fromarray(sod_map.astype(np.uint8)).resize((self.MASK_SIZE, self.MASK_SIZE), Image.NEAREST))
         s = m.astype(np.float64) / (sod_map.max() + 1e-13)   # max-normalized, in [0, 1]
         if mode == "soft":
             prompt = m.astype(np.float32)
@@ -75,7 +77,7 @@ class SamRunner:
 
     def from_mask_and_box(self, sod_map, threshold=127.0, multimask=True):
         """Soft mask prompt together with the box of the thresholded SOD mask."""
-        m = np.array(Image.fromarray(sod_map.astype(np.uint8)).resize((256, 256), Image.NEAREST))
+        m = np.array(Image.fromarray(sod_map.astype(np.uint8)).resize((self.MASK_SIZE, self.MASK_SIZE), Image.NEAREST))
         return self._predict(mask_input=m.astype(np.float32)[None],
                              box=np.asarray(sod_box(sod_map, threshold), dtype=np.float32),
                              multimask_output=multimask)
