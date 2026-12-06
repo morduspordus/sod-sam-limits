@@ -601,10 +601,11 @@ def main():
             rows, f"tab:suppl_negative_{key}", f"Variants that did not help ({title}). All graph cut variants use "
             "the plain mask prompt and are tuned on MSOD + MSRA-B1K.", key=key, groups=groups)
 
-    tabs["zero_shot"] =zero_shot_table("tab:zero_shot", "SAM~2.1 alone on DUTS-TE with different prompts: the "
-                                        "whole image shrunk by a margin (in pixels) as a box prompt, the image "
-                                        "center as a point prompt, and the bounding box of an SOD model's mask "
-                                        "as a box prompt.")
+    tabs["zero_shot"] =zero_shot_table("tab:zero_shot", "SAM~2.1 alone on DUTS-TE with different prompts. These "
+                                        "are the whole image shrunk by a margin (in pixels) as a box prompt, the "
+                                        "image center as a point prompt, and the bounding box of the pixels with "
+                                        "non-zero saliency in an SOD map as a box prompt. The tighter box of the "
+                                        "SOD map binarized at half its maximum is in Table~3 of the paper.")
     # ---- tables added for the revision ----
     tabs["samrefiner"] = samrefiner_table(
         gc, "tab:samrefiner",
