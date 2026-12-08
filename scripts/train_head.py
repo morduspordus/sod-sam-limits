@@ -139,6 +139,8 @@ def main():
     ap.add_argument("--inputs", nargs="+", default=["rgb", "sod", "sam"], choices=list(GROUPS))
     ap.add_argument("--prompt", default="mask_soft", help="SAM prompt whose masks and probabilities are used")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--width", type=int, default=1,
+                    help="channel multiplier of the U-Net (1: 32-64-128-256, the paper's head; 2: 64-...-512)")
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
@@ -150,7 +152,7 @@ def main():
         train.ids = train.ids[:args.max_train]
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers,
                         drop_last=True, pin_memory=device == "cuda", persistent_workers=args.workers > 0)
-    net = Head(cin=len(chans)).to(device)
+    net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256))).to(device)
     print("parameters", sum(p.numel() for p in net.parameters()), flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * len(loader),
