@@ -106,6 +106,36 @@ class SamRunner:
             scores.append(sc)
         return masks, np.mean(scores, axis=0), probs
 
+    @staticmethod
+    def components(sod_map, threshold=127.0, min_frac=0.01, max_comp=4):
+        """Connected components (8-connected) of the thresholded SOD mask that cover at least min_frac of
+        the image, largest first, at most max_comp: list of boolean masks."""
+        import cv2
+        h, w = sod_map.shape
+        binary = (255.0 * sod_map / (sod_map.max() + 1e-13) >= threshold).astype(np.uint8)
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
+        comps = [c for c in range(1, n) if stats[c, cv2.CC_STAT_AREA] >= min_frac * h * w]
+        comps = sorted(comps, key=lambda c: -stats[c, cv2.CC_STAT_AREA])[:max_comp]
+        return [lab == c for c in comps]
+
+    def from_zoom_components(self, img, sod_map, comps, frac=0.02):
+        """Per-object zoom-in prompting: each component (see components()), dilated by 2% of the image
+        size, restricts the soft map to its region, which is prompted with from_zoom (its own crop when
+        small). Mask k is the union of mask k over the components, the probability the maximum, the score
+        the mean. Call only with two or more components; with one, this is from_zoom."""
+        import cv2
+        h, w = sod_map.shape
+        r = max(1, int(frac * max(h, w)))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+        masks, probs, scores = None, None, []
+        for c in comps:
+            region = cv2.dilate(c.astype(np.uint8), kernel) > 0
+            mk, sc, pr = self.from_zoom(img, np.where(region, sod_map, 0).astype(np.uint8))
+            masks = mk if masks is None else masks | mk
+            probs = pr if probs is None else np.maximum(probs, pr)
+            scores.append(sc)
+        return masks, np.mean(scores, axis=0), probs
+
     def from_morph(self, sod_map, op, frac=0.02):
         """Soft mask prompt after grayscale erosion or dilation by 2% of the image size."""
         import cv2

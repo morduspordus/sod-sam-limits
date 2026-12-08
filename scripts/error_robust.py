@@ -29,7 +29,7 @@ import numpy as np
 from sodsam import data, metrics
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "error_robust"
-KS = (1, 3, 5, 10, 20)
+KS = (1, 3, 5, 10, 20, 30)
 GROUPS = {"boundary": ("boundary",), "part/whole": ("part_of_gt", "whole_of_gt"),
           "extent": ("under_extent", "over_extent"), "other object": ("other_object",), "mixed": ("mixed",)}
 PAPER = {"iou": 0.85, "cont": 0.9, "pw": 2.0, "ext": 1.15}

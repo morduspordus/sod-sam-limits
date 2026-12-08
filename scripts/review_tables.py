@@ -2,11 +2,11 @@
 and the error_robust.py results (results/error_robust/<model>.json). Writes LaTeX to --out.
 
   suppl_boundary.tex   Fmax, trimap IoU (5 px) and boundary F of the SOD map, SAM's most confident mask, the rule
-                       "SOD mask or >= 2 SAM masks", the graph cut and the head, on the five benchmarks
+                       "SOD mask or >= 2 SAM masks", the vote and the head, on the five benchmarks
   suppl_gain_type.tex  per error type of the SOD map: its share of the SOD map's loss (1 - F at each map's
-                       Fmax threshold) and of the graph cut's and the head's reduction of that loss
-  suppl_prompt.tex     SAM and the graph cut for each encoding of the mask prompt
-  suppl_partc.tex      the graph cut for MDSAM, VSCode-S and VST++-B, with bootstrap intervals of its gain
+                       Fmax threshold) and of the vote's and the head's reduction of that loss
+  suppl_prompt.tex     SAM and the vote for each encoding of the mask prompt
+  suppl_partc.tex      the vote for MDSAM, VSCode-S and VST++-B, with bootstrap intervals of its gain
   suppl_oracle_auto.tex per-image oracles with SAM's automatic masks (scripts/oracle_auto.py)
   suppl_fixed_f.tex    F at the fixed threshold 0.5 and adaptive F of the SOD map, the cut and the head (fixed_f.py)
   suppl_gain_pixel.tex the shares of the loss and of the gain by the distance to the contour (gain_pixel.py)
@@ -46,7 +46,7 @@ def pct(x):
 
 def boundary_table(reps):
     rows = [("sod", "SOD map"), ("sam_conf", "SAM, most conf.\\ mask"), ("rule_major", "SOD or $\\geq 2$ SAM masks"),
-            ("gc", "Graph cut"), ("head", "Fusion head")]
+            ("gc", "Vote"), ("head", "Fusion head")]
     out = ["\\begin{table*}[t]",
            "\\caption{Boundary measures on the five benchmarks (Sect.~5.3 of the paper). Each map is binarized at "
            "its own $\\Fmax$ threshold; tIoU: IoU within 5 pixels of the ground-truth contour; BF: boundary "
@@ -75,7 +75,7 @@ def gain_table(reps):
     out = ["\\begin{table*}[t]",
            "\\caption{Where the gain comes from, by the error type of the SOD map (Sect.~5.3 of the paper; types "
            "as in Sect.~5.4). For each type: the share (\\%) of the SOD map's total loss $\\sum (1 - F)$, with $F$ "
-           "at each map's $\\Fmax$ threshold, and the share of the graph cut's (GC) and the head's reduction of "
+           "at each map's $\\Fmax$ threshold, and the share of the vote's (GC) and the head's reduction of "
            "that loss. Negative: the method makes these images worse; --: the method reduces the total loss by "
            "less than 2\\%, too little for its shares to be meaningful. Shares of small reductions are noisy; "
            "Table~\\ref{tab:suppl_gain_type_ci} gives bootstrap intervals of the boundary share.}",
@@ -136,11 +136,11 @@ def robust_table(rob):
 
 
 def stability_table():
-    """The paper's graph cut against its tuning repeated with two other random seeds (import/review/
+    """The paper's vote against its tuning repeated with two other random seeds (import/review/
     eval_seed<k>_<sod>.json) and against two-fold tuning on the benchmarks themselves (import/ideas6/
     report_<sod>_cv.json, "conv": tuned on one half of each benchmark, evaluated on the other, both ways)."""
     out = ["\\begin{table*}[t]",
-           "\\caption{Stability of the graph cut's tuning ($\\Fmax$, four decimals; Sect.~4.3 of the paper). "
+           "\\caption{Stability of the vote's tuning ($\\Fmax$, four decimals; Sect.~4.3 of the paper). "
            "Paper: tuned on MSOD + MSRA-B1K + MSRA-B4K (Tables~1 and~2 of the paper); seed 2, seed 3: the same "
            "random search from scratch with two other seeds; two-fold: tuned on one half of each benchmark and "
            "evaluated on the other half, and the other way round, so that the parameters follow the benchmark's "
@@ -168,14 +168,14 @@ def stability_table():
 
 
 def prompt_table():
-    """SAM's most confident mask and the graph cut (tuned on MSOD + MSRA-B1K) for each encoding of the mask
+    """SAM's most confident mask and the vote (tuned on MSOD + MSRA-B1K) for each encoding of the mask
     prompt, from import/prompt_enc/eval_penc_<sod>_<prompt>.json (jobs/prompt_cut.sbatch)."""
     encs = [("mask_zoom", "Soft (paper): $0, \\dots, 255$"), ("mask_zoom_binary", "Binary: $\\pm 10$"),
             ("mask_zoom_logit", "Logit: $2 L(s)$"), ("mask_zoom_signed", "Signed: $10 (2s - 1)$"),
             ("mask_zoom_pts", "Soft + 2 points")]
     out = ["\\begin{table*}[t]",
            "\\caption{Encoding of the mask prompt ($\\Fmax$, zoom-in prompt; Sect.~3.1 of the paper). SAM: its "
-           "most confident mask; graph cut: tuned on MSOD + MSRA-B1K for each encoding. Binary: logit $+10$ where "
+           "most confident mask; vote: tuned on MSOD + MSRA-B1K for each encoding. Binary: logit $+10$ where "
            "$s \\geq 0.5$ and $-10$ elsewhere; logit: twice the logit $L(s)$ of the saliency, with $s$ clipped "
            "to $[0.01, 0.99]$; signed: a linear map of $s$ to $[-10, 10]$; soft + 2 points: the paper's "
            "prompt with a positive point at the interior point of the SOD mask farthest from its boundary and a "
@@ -186,7 +186,7 @@ def prompt_table():
     for j, (sod, label) in enumerate(SODS):
         for i, (enc, name) in enumerate(encs):
             d = json.loads((ROOT / "import" / "prompt_enc" / f"eval_penc_{sod}_{enc}.json").read_text())["datasets"]
-            for k, (meth, mname) in enumerate([("sam_conf", "SAM"), ("v2:", "Graph cut")]):
+            for k, (meth, mname) in enumerate([("sam_conf", "SAM"), ("v2:", "Vote")]):
                 vals = [next(v["Fmax"] for key, v in d[b].items() if key.startswith(meth)) for b in BENCH]
                 first = f"\\multirow{{{2 * len(encs)}}}{{*}}{{{label}}}" if i == k == 0 else ""
                 enc_cell = f"\\multirow{{2}}{{*}}{{{name}}}" if k == 0 else ""
@@ -198,15 +198,15 @@ def prompt_table():
 
 
 def partc_table():
-    """The paper's graph cut for three more SOD models, tuned exactly as in the paper, from import/partc/
+    """The paper's vote for three more SOD models, tuned exactly as in the paper, from import/partc/
     eval_partc_<model>.json and the paired bootstrap of the cut against the SOD map, partc_<model>.json
     (jobs/partc_cut.sbatch)."""
     models = [("mdsam", "MDSAM"), ("vscode", "VSCode-S"), ("vstpp", "VST++-B")]
     out = ["\\begin{table*}[t]",
-           "\\caption{The graph cut for three more SOD models ($\\Fmax$ and $\\MAE$, zoom-in prompt), tuned as in the paper "
+           "\\caption{The vote for three more SOD models ($\\Fmax$ and $\\MAE$, zoom-in prompt), tuned as in the paper "
            "on MSOD, MSRA-B1K, and MSRA-B4K. SAM: its most confident mask. Gain: the $\\Fmax$ gain of the graph "
            "cut over the SOD map, with its 95\\% paired bootstrap interval in the next row (as in Table~\\ref{tab:bootstrap}); "
-           "$^{*}$: the interval excludes zero. Last row: $\\MAE$ of the SOD map and of the graph cut. The maps are "
+           "$^{*}$: the interval excludes zero. Last row: $\\MAE$ of the SOD map and of the vote. The maps are "
            "computed with the released weights; those of VST++-B are not identical to the released maps "
            "(see the text).}",
            "\\label{tab:suppl_partc}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
@@ -215,7 +215,7 @@ def partc_table():
     for j, (m, label) in enumerate(models):
         d = json.loads((ROOT / "import" / "partc" / f"eval_partc_{m}.json").read_text())["datasets"]
         bs = json.loads((ROOT / "import" / "partc" / f"partc_{m}.json").read_text())
-        for k, (meth, mname) in enumerate([("sod", "SOD map"), ("sam_conf", "SAM"), ("v2:", "Graph cut")]):
+        for k, (meth, mname) in enumerate([("sod", "SOD map"), ("sam_conf", "SAM"), ("v2:", "Vote")]):
             vals = [next(v["Fmax"] for key, v in d[b].items() if key.startswith(meth)) for b in BENCH]
             first = f"\\multirow{{6}}{{*}}{{{label}}}" if k == 0 else ""
             out.append(f"{first} & {mname} & " + " & ".join(f3(v) for v in vals) + " \\\\")
@@ -272,17 +272,17 @@ def oracle_auto_table():
 
 
 def fixed_f_table():
-    """F^max, F at the fixed threshold 128/255 and adaptive F of the SOD map, the graph cut and the head
+    """F^max, F at the fixed threshold 128/255 and adaptive F of the SOD map, the vote and the head
     (scripts/fixed_f.py, results/fixed_f_<sod>.json), with paired bootstrap differences at the fixed threshold."""
-    maps = [("sod", "SOD map"), ("gc", "Graph cut"), ("head", "Fusion head")]
+    maps = [("sod", "SOD map"), ("gc", "Vote"), ("head", "Fusion head")]
     meas = [("Fmax", "$\\Fmax$"), ("F05", "$F_\\beta$ at 0.5"), ("Fadp", "adaptive $F_\\beta$")]
-    diffs = [("gc-sod", "Graph cut $-$ SOD"), ("head-sod", "Head $-$ SOD"), ("head-gc", "Head $-$ graph cut")]
+    diffs = [("gc-sod", "Vote $-$ SOD"), ("head-sod", "Head $-$ SOD"), ("head-gc", "Head $-$ vote")]
     out = ["\\begin{table*}[t]",
            "\\caption{$F_\\beta$ at thresholds that do not favor soft maps. $\\Fmax$: the best threshold for each "
            "map and dataset (the paper's measure); $F_\\beta$ at 0.5: every map binarized at half its range; "
-           "adaptive $F_\\beta$: binarized at twice its mean, as in PySODMetrics. The graph cut is binary, so its three "
+           "adaptive $F_\\beta$: binarized at twice its mean, as in PySODMetrics. The vote is binary, so its three "
            "values agree, except that the adaptive threshold of an empty map is 0, which marks the whole image "
-           "(7 graph cuts for SelfReformer and 24 for Samba on DUT-OMRON). Last rows: differences of $F_\\beta$ at 0.5; $^{*}$: the "
+           "(7 votes for SelfReformer and 24 for Samba on DUT-OMRON). Last rows: differences of $F_\\beta$ at 0.5; $^{*}$: the "
            "95\\% paired bootstrap interval excludes zero.}",
            "\\label{tab:suppl_fixed_f}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}lll" + "c" * len(BENCH) + "@{}}", "\\toprule",
@@ -309,14 +309,14 @@ def fixed_f_table():
 
 def rule_avg_table(reps):
     """All four metrics of the untuned average of the SOD map and SAM's mean probability map (Table "gain" of the
-    paper gives its F^max), against the SOD map and the graph cut."""
-    rows = [("sod", "SOD map"), ("rule_avg", "Average rule"), ("gc", "Graph cut")]
+    paper gives its F^max), against the SOD map and the vote."""
+    rows = [("sod", "SOD map"), ("rule_avg", "Average rule"), ("gc", "Vote")]
     meas = [("Fmax", "$\\Fmax \\uparrow$"), ("MAE", "$\\MAE \\downarrow$"), ("E", "$E_s \\uparrow$"),
             ("S", "$S_\\alpha \\uparrow$")]
     out = ["\\begin{table*}[t]",
            "\\caption{The untuned average of the SOD map and the mean of SAM's three probability maps (Sect.~5.3 "
            "of the paper; its $\\Fmax$ is in Table~8 of the paper): all four metrics, against the SOD map and the "
-           "graph cut. Its soft output has a much worse $\\MAE$ and $E_s$.}",
+           "vote. Its soft output has a much worse $\\MAE$ and $E_s$.}",
            "\\label{tab:suppl_rule_avg}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}lll" + "c" * len(BENCH) + "@{}}", "\\toprule",
            "SOD model & Map & Metric & " + " & ".join(BENCH) + " \\\\"]
@@ -335,7 +335,7 @@ def rule_avg_table(reps):
 
 
 def gain_pixel_table():
-    """Share of the SOD map's loss and of the graph cut's and the head's F gain by the distance to the ground-truth
+    """Share of the SOD map's loss and of the vote's and the head's F gain by the distance to the ground-truth
     contour (gain_pixel.py), with the bins merged to <= 3, (3, 10], > 10 px."""
     def merged(v):
         return [v[0], v[1] + v[2], v[3]]
@@ -347,7 +347,7 @@ def gain_pixel_table():
            "are replaced by those of the method only within the band (averaged with the reverse replacement); the "
            "bands' gains add up to within 7\\% of the total (16\\% for the Samba head on DUT-OMRON). Negative: the "
            "method makes the band worse; shares above 100: the other bands are worse. The Samba head's gains are "
-           ".001 to .004, so its shares vary widely. GC red.: the graph cut's gain in a band as a share (\\%) of the "
+           ".001 to .004, so its shares vary widely. GC red.: the vote's gain in a band as a share (\\%) of the "
            "SOD map's loss in that band.}",
            "\\label{tab:suppl_gain_pixel}", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{2.5pt}",
            "\\begin{tabular}{@{}ll" + "ccc" * len(BENCH) + "@{}}", "\\toprule",

@@ -7,7 +7,7 @@ Writes LaTeX to --out, in the style of review_tables.py:
                               pixel-level oracle paragraph (scripts/granularity.py, results/granularity_<sod>_
                               mask_zoom_DUTS-TE.json; scripts/sliver_stats.py, results/sliver_stats.json)
   suppl_type_reduction.tex    per fine error type of the SOD map, the relative reduction of that type's loss by the
-                              graph cut and the head (import/review/report_<sod>.json, review_eval.py --report)
+                              vote and the head (import/review/report_<sod>.json, review_eval.py --report)
   suppl_gain_type_ci.tex      bootstrap intervals of the boundary share of the gain (scripts/gain_type_ci.py,
                               results/gain_type_ci.json)
   suppl_oracle_auto_types.tex the added oracle gain of SAM's automatic masks by the SOD map's error type
@@ -94,7 +94,7 @@ def oracle_stats_table():
 def type_reduction_table(reps):
     out = ["\\begin{table*}[t]",
            "\\caption{Relative reduction (\\%) of the loss $\\sum (1 - F)$ ($F$ at each map's $\\Fmax$ threshold) "
-           "of the images of each error type of the SOD map (Sect.~5.4 of the paper) by the graph cut (GC) and "
+           "of the images of each error type of the SOD map (Sect.~5.4 of the paper) by the vote (GC) and "
            "the head, with the type's share (\\%) of the SOD map's loss (as in Table~\\ref{tab:suppl_gain_type}). "
            "Negative: the method makes these images worse; --: fewer than 10 images or less than 2\\% of the SOD "
            "map's loss.}",
@@ -133,7 +133,7 @@ def gain_type_ci_table(ci):
            "$^{\\dagger}$: the upper end of the interval is below 50\\%.}",
            "\\label{tab:suppl_gain_type_ci}", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}ll ccc ccc@{}}", "\\toprule",
-           " & & \\multicolumn{3}{c}{Graph cut} & \\multicolumn{3}{c}{Fusion head} \\\\",
+           " & & \\multicolumn{3}{c}{Vote} & \\multicolumn{3}{c}{Fusion head} \\\\",
            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}",
            "SOD model & Benchmark & red. & share & 95\\% interval & red. & share & 95\\% interval \\\\", "\\midrule"]
     for j, (sod, label) in enumerate(SODS):

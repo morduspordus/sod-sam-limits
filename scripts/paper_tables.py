@@ -224,10 +224,10 @@ def samrefiner_table(gc_key, label, caption):
         rows = [("SOD map", ev(f"{sod}_final", "sod"), f"eval_{sod}_final.json:sod"),
                 ("SAMRefiner", {ds: get(srf, "datasets", ds, "map") for ds in DS} if srf else {},
                  f"eval_maps_{sod}_samrefiner.json:map"),
-                ("graph cut on SAMRefiner's masks", ev(f"{sod}_srf", r"mask_srf_linear_paper_binary_all"),
+                ("vote on SAMRefiner's masks", ev(f"{sod}_srf", r"mask_srf_linear_paper_binary_all"),
                  f"eval_{sod}_srf.json:v2:...mask_srf_linear_paper_binary_all"),
                 ("fusion head on SAMRefiner's masks", head(f"{sod}_hsrf", HZ), f"heads/{sod}_hsrf.json:test"),
-                ("graph cut", ev(f"{sod}_zoom_5300", gc_key), f"eval_{sod}_zoom_5300.json:{gc_key}"),
+                ("vote", ev(f"{sod}_zoom_5300", gc_key), f"eval_{sod}_zoom_5300.json:{gc_key}"),
                 ("fusion head (mean of 3 seeds)", head_mean(sod), f"heads/{sod}_hz*.json:test (mean)")]
         lines.append(r"\midrule")
         lines.append(rf"\multicolumn{{{len(DS) + 1}}}{{@{{}}l}}{{\emph{{{nm}}}}} \\")
@@ -262,7 +262,7 @@ def hr_table(label, caption, keys=("Fmax", "MAE")):
         lines.append(r"\midrule")
         lines.append(rf"\multicolumn{{{2 * len(HR_DS) + 1}}}{{@{{}}l}}{{\emph{{{HR_NAME[sod]}}}}} \\")
         for name, sub in (("SOD map", lambda t: "sod"), ("SAM (most conf.)", lambda t: "sam_conf"),
-                          ("graph cut", lambda t: f"gc_hr_{t}-1k")):
+                          ("vote", lambda t: f"gc_hr_{t}-1k")):
             cells = []
             for ds in HR_DS:
                 if ds not in runs:
@@ -279,7 +279,7 @@ def hr_table(label, caption, keys=("Fmax", "MAE")):
 
 def bootstrap_table(label, caption):
     """Paired bootstrap of the F^max differences (results/bootstrap/<sod>.json: '<pair>/<dataset>')."""
-    pairs = [("gc-sod", "graph cut $-$ SOD"), ("head-sod", "fusion head $-$ SOD"), ("head-gc", "fusion head $-$ graph cut")]
+    pairs = [("gc-sod", "vote $-$ SOD"), ("head-sod", "fusion head $-$ SOD"), ("head-gc", "fusion head $-$ vote")]
     # one row per (model, benchmark), one column per difference: narrow enough for the text width
     lines, env = table_head([n for _, n in pairs], label, caption, star=True, first="Benchmark", sep="5pt")
     lines.insert(4, r"\small")
@@ -346,7 +346,7 @@ def runtime_table(label, caption_fmt):
              "timing_gpu.json:sam_plain"),
             ("SAM~2.1, Hiera-L, zoom-in prompt", "GPU", get(gpu, "sam_zoom", "mean_ms"), get(gpu, "sam_zoom", "median_ms"),
              "timing_gpu.json:sam_zoom"),
-            ("graph cut (max-flow)", "CPU", None if "mean_s" not in gc else gc["mean_s"] * 1000,
+            ("vote (max-flow)", "CPU", None if "mean_s" not in gc else gc["mean_s"] * 1000,
              None if "median_s" not in gc else gc["median_s"] * 1000, "timing_gc.json:mean_s,median_s"),
             ("fusion head, input assembly", "CPU$\\to$GPU", get(gpu, "head_features", "mean_ms"),
              get(gpu, "head_features", "median_ms"), "timing_gpu.json:head_features"),
@@ -399,10 +399,10 @@ def pixel_oracle_table(gc_key, label, caption):
     cells = []
     for sod, nm in MODELS:
         g = ev(f"{sod}_zoom_5300", gc_key).get("DUTS-TE", {})
-        f = use("pixel_oracle", f"graph cut ({nm})", "Fmax", g.get("Fmax"), f"eval_{sod}_zoom_5300.json:{gc_key}:DUTS-TE:Fmax")
-        w = use("pixel_oracle", f"graph cut ({nm})", "wrong_pixels=MAE", g.get("MAE"), f"eval_{sod}_zoom_5300.json:{gc_key}:DUTS-TE:MAE")
+        f = use("pixel_oracle", f"vote ({nm})", "Fmax", g.get("Fmax"), f"eval_{sod}_zoom_5300.json:{gc_key}:DUTS-TE:Fmax")
+        w = use("pixel_oracle", f"vote ({nm})", "wrong_pixels=MAE", g.get("MAE"), f"eval_{sod}_zoom_5300.json:{gc_key}:DUTS-TE:MAE")
         cells += [fmt(f, "Fmax"), "--" if w is None else f"{100 * w:.2f}\\%"]
-    lines.append("graph cut (binary) & " + " & ".join(cells) + r" \\")
+    lines.append("vote (binary) & " + " & ".join(cells) + r" \\")
     for sod, nm in MODELS:
         use("pixel_oracle", f"SOD threshold ({nm})", "sod_threshold", thr[sod], f"dev:pixel_oracle_{sod}_mask_zoom.json:DUTS-TE:sod_threshold")
         use("pixel_oracle", f"SOD soft Fmax ({nm})", "sod_soft_Fmax", soft[sod], f"dev:pixel_oracle_{sod}_mask_zoom.json:DUTS-TE:sod_soft_Fmax")
@@ -432,14 +432,14 @@ def negative_table(gc_key, label, caption, key="Fmax"):
         return {ds: next((v for k, v in (get(d, "datasets", ds) or {}).items() if k != "sod"), None) for ds in dss}
 
     variants = [
-        ("Graph cut (reference)", lambda s: ev(f"{s}_zoom_5300", gc_key), lambda s: f"eval_{s}_zoom_5300.json:{gc_key}"),
+        ("Vote (reference)", lambda s: ev(f"{s}_zoom_5300", gc_key), lambda s: f"eval_{s}_zoom_5300.json:{gc_key}"),
         ("Expected-$F$ decision (SOD / SAM / cut)", lambda s: ds_key(RES / f"eval_{s}_idea_decision.json"), lambda s: f"eval_{s}_idea_decision.json:datasets"),
         ("Nested two-answer cut, outer mask", lambda s: ds_key(RES / f"eval_{s}_idea_nested.json", "outer"), lambda s: f"eval_{s}_idea_nested.json:datasets:outer"),
         ("Label-cost $\\alpha$-expansion (SAM auto masks)", lambda s: ds_key(RES / f"eval_{s}_labelcost.json", "labelcost"), lambda s: f"eval_{s}_labelcost.json:datasets:labelcost"),
         ("Scale-consistent cut (4 zoom levels)", lambda s: ds_key(RES / f"eval_{s}_idea_scales.json"), lambda s: f"eval_{s}_idea_scales.json:datasets"),
         ("Cut-in-the-loop, 2 rounds", lambda s: {ds: get(load(RES / f"cutloop_{s}.json"), ds, "x2") for ds in dss} if (RES / f"cutloop_{s}.json").exists() else None, lambda s: f"cutloop_{s}.json:x2"),
         ("Learned candidate ranker", lambda s: ds_key(DEV / "cluster" / f"eval_{s}_ranker.json", "ranker"), lambda s: f"dev:cluster/eval_{s}_ranker.json:datasets:ranker"),
-        ("Graph cut on the head's map (retuned)", lambda s: cut_of(DEV / "cluster" / f"eval_{s}_hzcut_retuned.json"), lambda s: f"dev:cluster/eval_{s}_hzcut_retuned.json:datasets:v2"),
+        ("Vote on the head's map (retuned)", lambda s: cut_of(DEV / "cluster" / f"eval_{s}_hzcut_retuned.json"), lambda s: f"dev:cluster/eval_{s}_hzcut_retuned.json:datasets:v2"),
         ("Calibrated soft output", lambda s: ds_key(DEV / "cluster" / f"eval_{s}_soft.json", "soft_band"), lambda s: f"dev:cluster/eval_{s}_soft.json:datasets:soft_band"),
         ("Boundary-band constraint", lambda s: cut_of(DEV / "cluster" / f"eval_{s}_band.json"), lambda s: f"dev:cluster/eval_{s}_band.json:datasets:v2"),
         ("Confidence-binned parameters", lambda s: cut_of(DEV / "cluster" / f"eval_{s}_bins.json"), lambda s: f"dev:cluster/eval_{s}_bins.json:datasets:v2bins"),
@@ -479,7 +479,7 @@ def negative_table(gc_key, label, caption, key="Fmax"):
         if i == 0:
             lines.append(r"\midrule")
     if key == "Fmax":
-        print(f"negative table: largest gain over the graph cut is {worst[0]:+.4f} ({worst[1]}, {worst[2]}, {worst[3]})")
+        print(f"negative table: largest gain over the vote is {worst[0]:+.4f} ({worst[1]}, {worst[2]}, {worst[3]})")
     short = sorted({re.sub(r" \(.*", "", p) for p in pending})
     if short:
         print("negative table pending rows:", "; ".join(sorted({p for p in pending})))
@@ -501,18 +501,18 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     tabs = {}
 
-    # the methods of the paper: zoom-in prompt; graph cut with the linear unary and the paper's pairwise
+    # the methods of the paper: zoom-in prompt; vote with the linear unary and the paper's pairwise
     # terms tuned on 5300 images; head trained on MSRA-B4K with the zoom masks
     gc = r"_mask_zoom_linear_paper_binary_all"
     for sod in ("selfreformer", "samba"):
         crf = ev("selfreformer_sod_crf" if sod == "selfreformer" else "samba_sod_crf", "sod_crf")
         rows = {"SOD": ev(f"{sod}_final", "sod"), "SOD + dense CRF": crf,
                 r"SOD + SAM\\(most conf.\ mask)": ev(f"{sod}_zoom_naive", "sam_conf"),
-                r"Graph cut\\(training-free)": ev(f"{sod}_zoom_5300", gc),
+                r"Vote\\(training-free)": ev(f"{sod}_zoom_5300", gc),
                 r"Fusion head\\(learned)": head_mean(sod)}
         tabs[f"main_{sod}"] = main_table(
             sod, rows, f"tab:main_{sod}",
-            f"Improving {SOD_NAME[sod]} with SAM~2.1. The graph cut is tuned and the fusion head is trained on "
+            f"Improving {SOD_NAME[sod]} with SAM~2.1. The vote is tuned and the fusion head is trained on "
             "images not used by the SOD model and disjoint from the benchmarks (Sect.~\\ref{sec:params}); the "
             "head's values are the means over three training seeds. The best result for each metric and dataset "
             "is in bold.")
@@ -537,22 +537,22 @@ def main():
                                "DUTS-TR instead of MSRA-B4K, and the head with the plain prompt "
                                "instead of the zoom-in prompt.", groups=groups)
 
-    # graph-cut ablations: tuned on MSOD + MSRA-B1K (zoom-in prompt unless stated otherwise)
+    # vote ablations: tuned on MSOD + MSRA-B1K (zoom-in prompt unless stated otherwise)
     rows, groups = {}, []
     for sod, nm in (("selfreformer", "SelfReformer"), ("samba", "Samba")):
         plain = f"{sod}_clean_2sets" if (RES / f"eval_{sod}_clean_2sets.json").exists() else f"{sod}_final"
         abl = f"{sod}_zoom_abl"
-        r = {f"no pairwise terms ({nm})": ev(abl, "_mask_zoom_linear_none_"),
-             f"Potts terms only ({nm})": ev(abl, "_mask_zoom_linear_potts_"),
-             f"lookup-table unary ({nm})": ev(abl, "_mask_zoom_table_paper_"),
-             f"full model ({nm})": ev(abl, "_mask_zoom_linear_paper_"),
+        r = {f"vote alone (no pairwise terms) ({nm})": ev(abl, "_mask_zoom_linear_none_"),
+             f"vote + Potts terms ({nm})": ev(abl, "_mask_zoom_linear_potts_"),
+             f"lookup-table vote ({nm})": ev(abl, "_mask_zoom_table_paper_"),
+             f"full energy ({nm})": ev(abl, "_mask_zoom_linear_paper_"),
              f"plain prompt ({nm})": ev(plain, "_linear_paper_binary_all"),
              f"plain prompt, HQ-SAM 2 ({nm})": ev(f"{sod}_hq", "_linear_paper_binary_all"),
-             f"full model, tuned on 5167 ({nm})": ev(f"{sod}_zoom_5300", gc)}
+             f"full energy, tuned on 5167 ({nm})": ev(f"{sod}_zoom_5300", gc)}
         rows.update(r)
         groups.append((nm, list(r)))
-    tabs["abl_gc"] = f_table(rows, "tab:abl_gc", r"Graph cut ablations ($\Fmax$). The full model has the linear "
-                             "unary, the Potts and repulsive pairwise terms, and the zoom-in prompt; all rows are "
+    tabs["abl_gc"] = f_table(rows, "tab:abl_gc", r"Vote ablations ($\Fmax$). The full energy has the linear "
+                             "vote, the Potts and oriented pairwise terms (supplementary material), and the zoom-in prompt; all rows are "
                              "tuned on MSOD + MSRA-B1K, except the last.", groups=groups)
 
     # oracle: how much could a per-image choice between SOD and SAM gain?
@@ -562,7 +562,7 @@ def main():
         r = {f"SOD ({nm})": {ds: o[ds]["sod"] for ds in o},
              f"oracle: best SAM mask ({nm})": {ds: o[ds]["oracle_sam"] for ds in o},
              f"oracle: best of SOD and SAM ({nm})": {ds: o[ds]["oracle_all"] for ds in o},
-             f"graph cut ({nm})": ev(f"{sod}_zoom_5300", gc), f"fusion head ({nm})": head_mean(sod)}
+             f"vote ({nm})": ev(f"{sod}_zoom_5300", gc), f"fusion head ({nm})": head_mean(sod)}
         rows.update(r)
         groups.append((nm, list(r)))
     tabs["oracle"] = f_table(rows, "tab:oracle", r"Oracle per-image selection ($\Fmax$): with the ground truth, "
@@ -598,7 +598,7 @@ def main():
             rows.update(r)
             groups.append((nm, list(r)))
         tabs[f"suppl_negative_{key}"] = f_table(
-            rows, f"tab:suppl_negative_{key}", f"Variants that did not help ({title}). All graph cut variants use "
+            rows, f"tab:suppl_negative_{key}", f"Variants that did not help ({title}). All vote variants use "
             "the plain mask prompt and are tuned on MSOD + MSRA-B1K.", key=key, groups=groups)
 
     tabs["zero_shot"] =zero_shot_table("tab:zero_shot", "SAM~2.1 alone on DUTS-TE with different prompts. These "
@@ -610,7 +610,7 @@ def main():
     tabs["samrefiner"] = samrefiner_table(
         gc, "tab:samrefiner",
         r"SAMRefiner~\cite{lin2025samrefiner} as an alternative to prompted SAM ($\Fmax$). SAMRefiner (SAM ViT-H, "
-        "default settings) refines the SOD map binarized at half its maximum; the next two rows apply our graph cut "
+        "default settings) refines the SOD map binarized at half its maximum; the next two rows apply our vote "
         "and fusion head to its masks instead of SAM's prompted masks; the last two rows are our methods as in "
         r"Tables~\ref{tab:main_selfreformer} and~\ref{tab:main_samba}.")
     tabs["bootstrap"] = bootstrap_table(
@@ -637,14 +637,14 @@ def main():
     neg, worst, pending_rows = negative_table(
         gc, "tab:negative",
         r"Post-processing variants that did not help ($\Fmax$). All variants use the zoom-in prompt and are "
-        r"tuned on MSOD + MSRA-B1K; the reference graph cut is tuned on all tuning images (Table~\ref{tab:abl_gc}); "
-        r"none exceeds the graph cut by more than {worst} on any benchmark.")
+        r"tuned on MSOD + MSRA-B1K; the reference vote is tuned on all tuning images (Table~\ref{tab:abl_gc}); "
+        r"none exceeds the vote by more than {worst} on any benchmark.")
     tabs["negative"] = neg.replace("{worst}", f"{worst[0]:.3f}"[1:] if worst[0] >= 0 else "0")
     tabs["hr"] = hr_table(
         "tab:hr",
         r"High-resolution benchmarks: DIS-TE1--4 of DIS5K~\cite{qin2022dis}, HRSOD-TE~\cite{zeng2019hrsod} and "
         r"UHRSD-TE~\cite{xie2022pgnet}. All methods run at a longest side of 1024 pixels and are scored at full "
-        r"resolution. The graph cut is tuned on DIS-VD for BiRefNet and IS-Net; for PGNet, which has no "
+        r"resolution. The vote is tuned on DIS-VD for BiRefNet and IS-Net; for PGNet, which has no "
         r"validation split with released maps, it is tuned on HRSOD-TE and tested on UHRSD-TE, and the other way "
         r"round. Empty cells: model not evaluated on that benchmark.")
     # supplementary: the other metrics of the two tables above (no \cite there: the supplement has no bibliography)
