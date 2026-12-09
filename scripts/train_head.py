@@ -23,7 +23,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import ConcatDataset, DataLoader, Dataset
 
 from sodsam import data, metrics, pipeline
 
@@ -48,11 +48,22 @@ def features(inp, size):
     return np.concatenate([img.transpose(2, 0, 1), s[None], n[None], np.stack(pr)]).astype(np.float32)
 
 
+def split_spec(spec):
+    """'NAME' -> (NAME, all ids); 'NAME:A' / 'NAME:B' -> (NAME, the even / odd positions of the sorted ids)."""
+    name, _, half = spec.partition(":")
+    ids = data.list_ids(name)
+    if half:
+        if half not in ("A", "B"):
+            raise ValueError(f"bad half in {spec!r}")
+        ids = ids[0::2] if half == "A" else ids[1::2]
+    return name, ids
+
+
 class SodSamSet(Dataset):
     def __init__(self, sod_model, dataset, size, train, chans, prompt="mask_soft"):
-        self.sod_model, self.dataset, self.size, self.train, self.chans = sod_model, dataset, size, train, chans
+        self.sod_model, self.size, self.train, self.chans = sod_model, size, train, chans
         self.prompt = prompt
-        self.ids = data.list_ids(dataset)
+        self.dataset, self.ids = split_spec(dataset)
 
     def __len__(self):
         return len(self.ids)
@@ -109,7 +120,8 @@ def predict_maps(net, sod_model, dataset, size, device, out_dir=None, chans=None
     """Full-size uint8 maps (resized back from size x size); returns per-image metrics."""
     net.eval()
     per = []
-    for id_ in data.list_ids(dataset):
+    dataset, ids = split_spec(dataset)
+    for id_ in ids:
         inp = pipeline.load_inputs(sod_model, dataset, prompt, id_)
         x = features(inp, size)
         x = torch.from_numpy(x if chans is None else x[chans])[None].to(device)
@@ -131,7 +143,8 @@ def main():
     ap.add_argument("--size", type=int, default=352)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--train-dataset", default="DUTS-TR")
+    ap.add_argument("--train-dataset", nargs="+", default=["DUTS-TR"],
+                    help="one or more datasets; NAME:A / NAME:B uses the even / odd half of its sorted ids")
     ap.add_argument("--val-datasets", nargs="+", default=data.TUNE_DATASETS)
     ap.add_argument("--test-datasets", nargs="+", default=data.EVAL_DATASETS)
     ap.add_argument("--max-train", type=int, default=0, help="debug: use only this many training images")
@@ -147,9 +160,12 @@ def main():
     np.random.seed(args.seed)
 
     chans = channels(args.inputs)
-    train = SodSamSet(args.sod_model, args.train_dataset, args.size, True, chans, args.prompt)
+    parts = [SodSamSet(args.sod_model, spec, args.size, True, chans, args.prompt) for spec in args.train_dataset]
     if args.max_train:
-        train.ids = train.ids[:args.max_train]
+        for p in parts:
+            p.ids = p.ids[:args.max_train]
+    train = ConcatDataset(parts)
+    print("training images", len(train), {spec: len(p) for spec, p in zip(args.train_dataset, parts)}, flush=True)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers,
                         drop_last=True, pin_memory=device == "cuda", persistent_workers=args.workers > 0)
     net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256))).to(device)
@@ -186,8 +202,8 @@ def main():
     net.load_state_dict(torch.load(ckpt_dir / f"{tag}.pt", map_location=device))
     test = {}
     for ds in args.val_datasets + args.test_datasets:
-        test[ds] = predict_maps(net, args.sod_model, ds, args.size, device, data.run_dir(tag, ds, "sod"), chans,
-                                args.prompt)
+        test[ds] = predict_maps(net, args.sod_model, ds, args.size, device, data.run_dir(tag, split_spec(ds)[0], "sod"),
+                                chans, args.prompt)
         print(metrics.format_row(f"{ds} {tag}", test[ds]), flush=True)
     (ckpt_dir / f"{tag}.json").write_text(json.dumps({"args": vars(args), "best_val_F": best, "log": log,
                                                       "test": test}, indent=1))

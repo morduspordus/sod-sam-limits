@@ -6,7 +6,8 @@ and the error_robust.py results (results/error_robust/<model>.json). Writes LaTe
   suppl_gain_type.tex  per error type of the SOD map: its share of the SOD map's loss (1 - F at each map's
                        Fmax threshold) and of the vote's and the head's reduction of that loss
   suppl_prompt.tex     SAM and the vote for each encoding of the mask prompt
-  suppl_partc.tex      the vote for MDSAM, VSCode-S and VST++-B, with bootstrap intervals of its gain
+  suppl_partc.tex      the vote for MDSAM, VSCode-S, VST++-B, U^2-Net and U^2-Netp, with bootstrap intervals of its
+                       gain (--only-partc writes this table alone)
   suppl_oracle_auto.tex per-image oracles with SAM's automatic masks (scripts/oracle_auto.py)
   suppl_fixed_f.tex    F at the fixed threshold 0.5 and adaptive F of the SOD map, the cut and the head (fixed_f.py)
   suppl_gain_pixel.tex the shares of the loss and of the gain by the distance to the contour (gain_pixel.py)
@@ -48,10 +49,10 @@ def boundary_table(reps):
     rows = [("sod", "SOD map"), ("sam_conf", "SAM, most conf.\\ mask"), ("rule_major", "SOD or $\\geq 2$ SAM masks"),
             ("gc", "Vote"), ("head", "Fusion head")]
     out = ["\\begin{table*}[t]",
-           "\\caption{Boundary measures on the five benchmarks (Sect.~5.3 of the paper). Each map is binarized at "
+           "\\caption{Boundary measures on the five benchmarks (Sect.~5.4 of the paper). Each map is binarized at "
            "its own $\\Fmax$ threshold; tIoU: IoU within 5 pixels of the ground-truth contour; BF: boundary "
            "F-measure with a 3-pixel tolerance. The rule ``SOD or $\\geq 2$ SAM masks'' uses the SOD mask "
-           "$s \\geq 0.5$ (Table~8 of the paper).}",
+           "$s \\geq 0.5$ (Table~12 of the paper).}",
            "\\label{tab:suppl_boundary}", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{2pt}",
            "\\begin{tabular}{@{}ll" + "ccc" * len(BENCH) + "@{}}", "\\toprule",
            " & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{b}}}" for b in BENCH) + " \\\\",
@@ -73,7 +74,7 @@ def boundary_table(reps):
 
 def gain_table(reps):
     out = ["\\begin{table*}[t]",
-           "\\caption{Where the gain comes from, by the error type of the SOD map (Sect.~5.3 of the paper; types "
+           "\\caption{Where the gain comes from, by the error type of the SOD map (Sect.~5.4 of the paper; types "
            "as in Sect.~5.4). For each type: the share (\\%) of the SOD map's total loss $\\sum (1 - F)$, with $F$ "
            "at each map's $\\Fmax$ threshold, and the share of the vote's (GC) and the head's reduction of "
            "that loss. Negative: the method makes these images worse; --: the method reduces the total loss by "
@@ -198,23 +199,30 @@ def prompt_table():
 
 
 def partc_table():
-    """The paper's vote for three more SOD models, tuned exactly as in the paper, from import/partc/
-    eval_partc_<model>.json and the paired bootstrap of the cut against the SOD map, partc_<model>.json
-    (jobs/partc_cut.sbatch)."""
-    models = [("mdsam", "MDSAM"), ("vscode", "VSCode-S"), ("vstpp", "VST++-B")]
+    """The paper's vote for five more SOD models, tuned exactly as in the paper. MDSAM, VSCode-S, VST++-B:
+    archive/sod_sam_fusion_prompt/import/partc/eval_partc_<model>.json and the paired bootstrap of the vote against
+    the SOD map, partc_<model>.json (jobs/partc_cut.sbatch). U^2-Net, U^2-Netp: results/eval_<model>_zoom.json
+    (fuse_eval.py) and results/bootstrap/partc_<model>.json (bootstrap_ci.py --compare gc-sod)."""
+    partc = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
+    boot = ROOT / "results" / "bootstrap"
+    models = [("MDSAM", partc / "eval_partc_mdsam.json", partc / "partc_mdsam.json"),
+              ("VSCode-S", partc / "eval_partc_vscode.json", partc / "partc_vscode.json"),
+              ("VST++-B", partc / "eval_partc_vstpp.json", partc / "partc_vstpp.json"),
+              ("U$^2$-Net", ROOT / "results" / "eval_u2net_zoom.json", boot / "partc_u2net.json"),
+              ("U$^2$-Netp", ROOT / "results" / "eval_u2netp_zoom.json", boot / "partc_u2netp.json")]
     out = ["\\begin{table*}[t]",
-           "\\caption{The vote for three more SOD models ($\\Fmax$ and $\\MAE$, zoom-in prompt), tuned as in the paper "
-           "on MSOD, MSRA-B1K, and MSRA-B4K. SAM: its most confident mask. Gain: the $\\Fmax$ gain of the graph "
-           "cut over the SOD map, with its 95\\% paired bootstrap interval in the next row (as in Table~\\ref{tab:bootstrap}); "
-           "$^{*}$: the interval excludes zero. Last row: $\\MAE$ of the SOD map and of the vote. The maps are "
-           "computed with the released weights; those of VST++-B are not identical to the released maps "
-           "(see the text).}",
+           "\\caption{The vote for five more SOD models ($\\Fmax$ and $\\MAE$, zoom-in prompt), tuned as in the paper "
+           "on MSOD, MSRA-B1K, and MSRA-B4K. The SAM rows show its most confident mask. Gain is the $\\Fmax$ gain of "
+           "the vote over the SOD map, with its 95\\% paired bootstrap interval in the next row (as in "
+           "Table~\\ref{tab:bootstrap}). $^{*}$ marks an interval that excludes zero. The last row gives the $\\MAE$ "
+           "of the SOD map and of the vote. The maps are computed with the released weights. Those of VST++-B are "
+           "not identical to the released maps (see the text).}",
            "\\label{tab:suppl_partc}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}ll" + "c" * len(BENCH) + "@{}}", "\\toprule",
            "SOD model & Map & " + " & ".join(BENCH) + " \\\\", "\\midrule"]
-    for j, (m, label) in enumerate(models):
-        d = json.loads((ROOT / "import" / "partc" / f"eval_partc_{m}.json").read_text())["datasets"]
-        bs = json.loads((ROOT / "import" / "partc" / f"partc_{m}.json").read_text())
+    for j, (label, eval_path, boot_path) in enumerate(models):
+        d = json.loads(eval_path.read_text())["datasets"]
+        bs = json.loads(boot_path.read_text())
         for k, (meth, mname) in enumerate([("sod", "SOD map"), ("sam_conf", "SAM"), ("v2:", "Vote")]):
             vals = [next(v["Fmax"] for key, v in d[b].items() if key.startswith(meth)) for b in BENCH]
             first = f"\\multirow{{6}}{{*}}{{{label}}}" if k == 0 else ""
@@ -229,7 +237,7 @@ def partc_table():
         out.append(" & {\\scriptsize 95\\% interval} & " + " & ".join(cis) + " \\\\")
         mae = [[next(v["MAE"] for key, v in d[b].items() if key.startswith(meth)) for b in BENCH]
                for meth in ("sod", "v2:")]
-        out.append(" & $\\MAE$ SOD / cut & " + " & ".join(f"{f3(a)} / {f3(c)}" for a, c in zip(*mae)) + " \\\\")
+        out.append(" & $\\MAE$ SOD / vote & " + " & ".join(f"{f3(a)} / {f3(c)}" for a, c in zip(*mae)) + " \\\\")
         if j < len(models) - 1:
             out.append("\\midrule")
     out += ["\\botrule", "\\end{tabular}", "\\end{table*}"]
@@ -249,7 +257,7 @@ def oracle_auto_table():
            f"$\\geq 0.95$; {min(n_masks['auto']):.0f} to {max(n_masks['auto']):.0f} masks per image) or looser ones "
            f"(0.6, 0.85; {min(n_masks['auto_loose']):.0f} to {max(n_masks['auto_loose']):.0f} masks per image). Union: "
            "greedy union of automatic masks, adding the mask that raises $F$ most until none does. The second row of "
-           "each SOD model is the oracle of Table~6 of the paper.}",
+           "each SOD model is the oracle of Table~10 of the paper.}",
            "\\label{tab:suppl_oracle_auto}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}ll" + "c" * len(BENCH) + "@{}}", "\\toprule",
            " & Candidates & " + " & ".join(BENCH) + " \\\\", "\\midrule"]
@@ -315,7 +323,7 @@ def rule_avg_table(reps):
             ("S", "$S_\\alpha \\uparrow$")]
     out = ["\\begin{table*}[t]",
            "\\caption{The untuned average of the SOD map and the mean of SAM's three probability maps (Sect.~5.3 "
-           "of the paper; its $\\Fmax$ is in Table~8 of the paper): all four metrics, against the SOD map and the "
+           "of the paper; its $\\Fmax$ is in Table~12 of the paper): all four metrics, against the SOD map and the "
            "vote. Its soft output has a much worse $\\MAE$ and $E_s$.}",
            "\\label{tab:suppl_rule_avg}", "\\centering", "\\footnotesize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}lll" + "c" * len(BENCH) + "@{}}", "\\toprule",
@@ -340,7 +348,7 @@ def gain_pixel_table():
     def merged(v):
         return [v[0], v[1] + v[2], v[3]]
     out = ["\\begin{table*}[t]",
-           "\\caption{Where the gain lies, by the distance $d$ to the ground-truth contour (Sect.~5.3 of the paper). "
+           "\\caption{Where the gain lies, by the distance $d$ to the ground-truth contour (Sect.~5.4 of the paper). "
            "Each map is binarized at its own $\\Fmax$ threshold. Loss: share (\\%) of the SOD map's loss $1 - F$ "
            "(false positives weighted 1 and false negatives 0.3, as in $F_\\beta$). GC, head: share (\\%) of the "
            "method's gain in $\\Fmax$, where the gain of a band is the change of $F$ when the labels of the SOD mask "
@@ -377,8 +385,13 @@ def gain_pixel_table():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--only-partc", action="store_true", help="write suppl_partc.tex only")
     args = ap.parse_args()
     out = Path(args.out)
+    if args.only_partc:
+        (out / "suppl_partc.tex").write_text(partc_table())
+        print("wrote", out / "suppl_partc.tex")
+        return
     reps = {s: json.loads((ROOT / "import" / "review" / f"report_{s}.json").read_text()) for s, _ in SODS}
     rob = {m: json.loads((ROOT / "results" / "error_robust" / f"{m}.json").read_text()) for m, _ in MODELS}
     (out / "suppl_boundary.tex").write_text(boundary_table(reps))

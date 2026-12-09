@@ -1,0 +1,61 @@
+"""Figure: where the SOD mask's loss lies, by distance d to the ground-truth contour (<= 3, 3-10, > 10 px), and how
+much of each band the band oracle over SAM's three masks could recover (results/review2/report_<sod>.json).
+One horizontal bar per benchmark and SOD model, its length the loss 1 - F^max, split into the three bands; the darker
+part of each band is the share that the band oracle recovers.
+
+  python -I scripts/fig_far.py --paper <paper dir>
+"""
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+
+RES = Path(__file__).resolve().parents[1] / "results"
+BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
+MODELS = [("selfreformer", "SelfReformer"), ("samba", "Samba")]
+BANDS = [("$d \\leq 3$", [0], "#4C72B0"), ("$3 < d \\leq 10$", [1, 2], "#DD8452"), ("$d > 10$", [3], "#55A868")]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--paper", required=True)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    rep = {m: json.loads((RES / "review2" / f"report_{m}.json").read_text()) for m, _ in MODELS}
+    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    y, ticks, labels = 0, [], []
+    for b in BENCH:
+        for m, name in MODELS:
+            ob = rep[m][b]["oracle_band"]
+            x = 0.0
+            for lab, sl, col in BANDS:
+                loss = sum(ob["loss"][j] for j in sl)             # per image, in units of F (sums to 1 - F^max)
+                rec = sum(ob["band_oracle_gain"][j] for j in sl)
+                ax.barh(y, loss, left=x, color=col, alpha=0.35, edgecolor="white", height=0.8)
+                ax.barh(y, min(rec, loss), left=x, color=col, alpha=1.0, edgecolor="white", height=0.8)
+                x += loss
+            ticks.append(y)
+            labels.append(f"{b}, {name}")
+            y += 1
+        y += 0.6
+    ax.set_yticks(ticks)
+    ax.set_yticklabels(labels, fontsize=7.5)
+    ax.invert_yaxis()
+    ax.set_xlabel("loss $1 - F$ of the SOD mask at its $F^{\\max}_\\beta$ threshold", fontsize=8.5)
+    ax.tick_params(axis="x", labelsize=8)
+    handles = [Patch(color=c, alpha=0.35, label=lab) for lab, _, c in BANDS]
+    handles.append(Patch(color="0.3", label="recoverable by the band oracle (darker part)"))
+    ax.legend(handles=handles, fontsize=7.5, loc="lower right", frameon=False)
+    ax.grid(axis="x", alpha=0.25)
+    fig.tight_layout()
+    out = Path(args.out) if args.out else Path(args.paper) / "fig" / "far_bands.pdf"
+    fig.savefig(out, bbox_inches="tight")
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()

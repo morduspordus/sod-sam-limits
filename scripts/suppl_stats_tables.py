@@ -47,10 +47,10 @@ def oracle_stats_table():
     if None in orc.values() or None in gran.values():
         return None
     out = ["\\begin{table}[t]",
-           "\\caption{Statistics of the oracles of Sect.~5.1 of the paper (zoom-in prompt). Top: per benchmark, "
+           "\\caption{Statistics of the oracles of Sect.~5.3 of the paper (zoom-in prompt). Top: per benchmark, "
            "the share (\\%) of the images on which the best of SAM's three masks beats the SOD map by more than "
            ".02 in per-image $F$ (the maximum over thresholds of the image's $F$ curve), and on which the "
-           "per-image oracle of Table~6 takes a SAM mask. Bottom, DUTS-TE: SAM's masks, sorted by area, are "
+           "per-image oracle of Table~10 takes a SAM mask. Bottom, DUTS-TE: SAM's masks, sorted by area, are "
            "nested if each lies at least 90\\% inside the next larger one; area ratios: medians of middle/smallest "
            "and largest/middle; cells: 4-connected regions of constant signature of the binarized SOD map and the "
            "three masks; one-candidate oracle: the best per image of the binarized SOD map, the three masks and "
@@ -94,7 +94,7 @@ def oracle_stats_table():
 def type_reduction_table(reps):
     out = ["\\begin{table*}[t]",
            "\\caption{Relative reduction (\\%) of the loss $\\sum (1 - F)$ ($F$ at each map's $\\Fmax$ threshold) "
-           "of the images of each error type of the SOD map (Sect.~5.4 of the paper) by the vote (GC) and "
+           "of the images of each error type of the SOD map (Sect.~5.2 of the paper) by the vote (GC) and "
            "the head, with the type's share (\\%) of the SOD map's loss (as in Table~\\ref{tab:suppl_gain_type}). "
            "Negative: the method makes these images worse; --: fewer than 10 images or less than 2\\% of the SOD "
            "map's loss.}",
@@ -165,7 +165,7 @@ def oracle_auto_types_table(res):
            "row's candidates (prompted oracle over the SOD map; $+$ automatic masks: best of the SOD map, the "
            "prompted and the single automatic masks over the prompted oracle; $+$ their union: the same with the "
            "greedy union of automatic masks). Mean: the gain (or the SOD map's loss $1 - F$) per image; the other "
-           "columns: its share (\\%) in the images of each error type of the SOD map (Sect.~5.4 of the paper).}",
+           "columns: its share (\\%) in the images of each error type of the SOD map (Sect.~5.2 of the paper).}",
            "\\label{tab:suppl_oracle_auto_types}", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}lll c" + "c" * len(types) + "@{}}", "\\toprule",
            "SOD model & Benchmark & & Mean & " + " & ".join(types) + " \\\\"]

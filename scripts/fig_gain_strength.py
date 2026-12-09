@@ -1,0 +1,98 @@
+"""Figure: the vote's F^max gain over the SOD map against the SOD map's F^max, one panel per benchmark, one marker per
+SOD model. Values come from the fuse_eval outputs (unrounded). For the models in the paper's tables
+(main_selfreformer.tex, main_samba.tex, suppl_partc.tex), the rounded values are checked against the tables.
+
+  python -I scripts/fig_gain_strength.py --paper <paper dir> [--out fig.pdf]
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+ROOT = Path(__file__).resolve().parents[1]
+BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
+PARTC = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
+# label, fuse_eval json, (paper table, block key; None for the main tables)
+MODELS = [
+    ("Samba", ROOT / "results" / "eval_samba_zoom_5300.json", ("main_samba.tex", None)),
+    ("VSCode-S", PARTC / "eval_partc_vscode.json", ("suppl_partc.tex", "VSCode-S")),
+    ("VST++-B", PARTC / "eval_partc_vstpp.json", ("suppl_partc.tex", "VST++-B")),
+    ("MDSAM", PARTC / "eval_partc_mdsam.json", ("suppl_partc.tex", "MDSAM")),
+    ("SelfReformer", ROOT / "results" / "eval_selfreformer_zoom_5300.json", ("main_selfreformer.tex", None)),
+    ("U$^2$-Net", ROOT / "results" / "eval_u2net_zoom.json", ("suppl_partc.tex", "U$^2$-Net")),
+    ("U$^2$-Netp", ROOT / "results" / "eval_u2netp_zoom.json", ("suppl_partc.tex", "U$^2$-Netp")),
+]
+
+
+def from_json(path):
+    d = json.loads(Path(path).read_text())["datasets"]
+    sod = [d[b]["sod"]["Fmax"] for b in BENCH]
+    vote = [[v["Fmax"] for k, v in d[b].items() if k.startswith("v2:")] for b in BENCH]
+    assert all(len(v) == 1 for v in vote), f"{path}: expected exactly one vote entry per benchmark"
+    return sod, [v[0] for v in vote]
+
+
+def row_values(tex, label_regex):
+    """The five three-decimal numbers of the first line matching label_regex."""
+    for line in tex.splitlines():
+        if re.search(label_regex, line):
+            nums = re.findall(r"(?<![\d.])\.\d{3}", line)
+            if len(nums) >= 5:
+                return [float(x) for x in nums[:5]]
+    raise ValueError(f"no row matching {label_regex}")
+
+
+def from_table(paper, table, key):
+    tex = (paper / "tables" / table).read_text(encoding="utf-8")
+    blocks = tex.split("\\midrule")
+    if key is None:                                   # main tables: SOD block first, then the tuned vote block
+        return row_values(blocks[1], r"Fmax"), next(row_values(b, r"Fmax") for b in blocks if "Tuned" in b)
+    block = next((b for b in blocks if f"{{{key}}}" in b), None)
+    if block is None:
+        return None
+    return row_values(block, r"& SOD map &"), row_values(block, r"& Vote &")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--paper", required=True)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    paper = Path(args.paper)
+    models = {}
+    for name, path, (table, key) in MODELS:
+        s, v = from_json(path)
+        t = from_table(paper, table, key)
+        if t is None:
+            print(f"note: {name} not in {table}, not checked")
+        else:
+            for got, want in ((s, t[0]), (v, t[1])):
+                bad = [(b, round(g, 3), w) for b, g, w in zip(BENCH, got, want) if abs(round(g, 3) - w) > 1e-9]
+                assert not bad, f"{name}: json and {table} disagree {bad}"
+        models[name] = (s, v)
+        print(f"{name:14s} SOD " + " ".join(f"{x:.3f}" for x in s) + " | gain " + " ".join(f"{b - a:+.4f}" for a, b in zip(s, v)))
+    markers = ["s", "D", "v", "^", "o", "P", "X"]
+    fig, axes = plt.subplots(1, len(BENCH), figsize=(13, 2.9), sharey=True)
+    for j, (ax, b) in enumerate(zip(axes, BENCH)):
+        for k, (name, (s, v)) in enumerate(models.items()):
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=42, color="0.15",
+                       facecolors="0.15" if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
+        ax.axhline(0, color="0.6", lw=0.8, zorder=1)
+        ax.set_title(b, fontsize=10)
+        ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=9)
+        ax.tick_params(labelsize=8)
+        ax.grid(alpha=0.25)
+    axes[0].set_ylabel("vote gain ($10^{-3}$ $F^{\\max}_\\beta$)", fontsize=9)
+    fig.legend(loc="upper center", ncol=len(models), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 1.07))
+    fig.tight_layout()
+    out = Path(args.out) if args.out else paper / "fig" / "gain_strength.pdf"
+    fig.savefig(out, bbox_inches="tight")
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()

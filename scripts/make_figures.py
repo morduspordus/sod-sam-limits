@@ -242,7 +242,7 @@ def fig_results(out, pick, gc_name, failures=False, exclude=()):
         for i in ids:
             s, gc, hd = outputs(sod, i, gc_name, f"{sod}_hz")
             rows.append([tile(data.load_image(DS, i)), tile(data.load_gt(DS, i), True), tile(s), tile(gc), tile(hd)])
-    grid(rows, ["Image", "Ground truth", "SOD", "Graph cut", "Fusion head"],
+    grid(rows, ["Image", "Ground truth", "SOD", "Tuned vote", "Fusion head"],
          out / ("failures_v2.pdf" if failures else "results_v2.pdf"))
 
 
@@ -250,7 +250,7 @@ def fig_teaser(sod, out, i, gc_name):
     s, gc, hd = outputs(sod, i, gc_name, f"{sod}_hz")
     tiles = ([tile(data.load_image(DS, i)), tile(data.load_gt(DS, i), True), tile(s)]
              + [tile(m, True) for m in sam_masks(sod, i)] + [tile(gc), tile(hd)])
-    labels = ["Image", "Ground truth", "SOD map", "SAM mask 1", "SAM mask 2", "SAM mask 3", "Graph cut",
+    labels = ["Image", "Ground truth", "SOD map", "SAM mask 1", "SAM mask 2", "SAM mask 3", "Tuned vote",
               "Fusion head"]
     grid_labeled([tiles[:4], tiles[4:]], [labels[:4], labels[4:]], out / "teaser_v2.pdf")      # two rows of four
 
