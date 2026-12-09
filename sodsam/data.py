@@ -29,6 +29,8 @@ DATASETS = {
     "MSRA-B": ("MSRA_B/images", "MSRA_B/annotations/labels"),
     # the SOD models' training set; used only to train the refinement head (item 7)
     "DUTS-TR": ("DUTS/DUTSTR/images", "DUTS/DUTSTR/masks"),
+    # SOC validation set (scripts/soc_prepare.py), salient images only; a benchmark untouched by the design (Dec 9)
+    "SOC-Val": ("SOC-Val/images", "SOC-Val/masks"),
 }
 # High-resolution benchmarks (2K-6K images; scripts/hr_prepare.py makes the "<name>-1k" copies with the
 # longest side 1024 that the pipeline runs on, scripts/hr_eval.py scores them against the full-res GT).

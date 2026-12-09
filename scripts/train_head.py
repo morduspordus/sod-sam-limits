@@ -59,10 +59,16 @@ def split_spec(spec):
     return name, ids
 
 
+def load_embed(dataset, id_, flip=False):
+    """SAM 2.1 image embedding (256 x 64 x 64, float32) cached by sam_embed.py; flip: that of the flipped image."""
+    p = data.OUT_ROOT / "sam_embed" / dataset / f"{id_}{'_f' if flip else ''}.npy"
+    return np.load(p).astype(np.float32)
+
+
 class SodSamSet(Dataset):
-    def __init__(self, sod_model, dataset, size, train, chans, prompt="mask_soft"):
+    def __init__(self, sod_model, dataset, size, train, chans, prompt="mask_soft", embed=False):
         self.sod_model, self.size, self.train, self.chans = sod_model, size, train, chans
-        self.prompt = prompt
+        self.prompt, self.embed = prompt, embed
         self.dataset, self.ids = split_spec(dataset)
 
     def __len__(self):
@@ -75,9 +81,12 @@ class SodSamSet(Dataset):
             raise FileNotFoundError(f"no SAM probabilities for {self.dataset}/{id_}")
         x = features(inp, self.size)[self.chans]
         gt = cv2.resize(inp["gt"].astype(np.float32), (self.size, self.size), interpolation=cv2.INTER_LINEAR)
-        if self.train and np.random.rand() < 0.5:
+        flip = self.train and np.random.rand() < 0.5
+        if flip:
             x, gt = x[:, :, ::-1].copy(), gt[:, ::-1].copy()
-        return torch.from_numpy(x), torch.from_numpy(gt[None]), id_
+        # the flipped sample gets the embedding of the flipped image (cached separately), not a flipped embedding
+        e = load_embed(self.dataset, id_, flip) if self.embed else np.zeros(1, np.float32)
+        return torch.from_numpy(x), torch.from_numpy(gt[None]), id_, torch.from_numpy(e)
 
 
 def block(cin, cout):
@@ -86,18 +95,33 @@ def block(cin, cout):
 
 
 class Head(nn.Module):
-    """U-Net with 4 levels (32-64-128-256 channels)."""
+    """U-Net with 4 levels (32-64-128-256 channels).
+    emb > 0: SAM's image embedding (emb channels, 64 x 64) is projected by a 1x1 convolution (+BN, ReLU) to
+    emb_ch[0] and emb_ch[1] channels, resized bilinearly, and concatenated to the input of the last two encoder
+    levels (88 x 88 and 44 x 44 for a 352 x 352 input). With emb = 0 the module (and its state dict) is the
+    paper's head."""
 
-    def __init__(self, cin=8, ch=(32, 64, 128, 256)):
+    def __init__(self, cin=8, ch=(32, 64, 128, 256), emb=0, emb_ch=(32, 64)):
         super().__init__()
-        self.enc = nn.ModuleList([block(cin, ch[0])] + [block(ch[i], ch[i + 1]) for i in range(len(ch) - 1)])
+        self.emb = emb
+        extra = [0] * len(ch)
+        if emb:
+            self.proj = nn.ModuleList([nn.Sequential(nn.Conv2d(emb, c, 1), nn.BatchNorm2d(c), nn.ReLU(inplace=True))
+                                       for c in emb_ch])
+            extra[-2], extra[-1] = emb_ch
+        self.enc = nn.ModuleList([block(cin + extra[0], ch[0])]
+                                 + [block(ch[i] + extra[i + 1], ch[i + 1]) for i in range(len(ch) - 1)])
         self.dec = nn.ModuleList([block(ch[i + 1] + ch[i], ch[i]) for i in range(len(ch) - 1)])
         self.out = nn.Conv2d(ch[0], 1, 1)
 
-    def forward(self, x):
+    def forward(self, x, e=None):
         skips = []
-        for i, e in enumerate(self.enc):
-            x = e(x)
+        n = len(self.enc)
+        for i, enc in enumerate(self.enc):
+            if self.emb and i >= n - 2:
+                p = self.proj[i - (n - 2)](e)
+                x = torch.cat([x, F.interpolate(p, size=x.shape[-2:], mode="bilinear", align_corners=False)], 1)
+            x = enc(x)
             if i < len(self.enc) - 1:
                 skips.append(x)
                 x = F.max_pool2d(x, 2)
@@ -125,8 +149,9 @@ def predict_maps(net, sod_model, dataset, size, device, out_dir=None, chans=None
         inp = pipeline.load_inputs(sod_model, dataset, prompt, id_)
         x = features(inp, size)
         x = torch.from_numpy(x if chans is None else x[chans])[None].to(device)
+        e = torch.from_numpy(load_embed(dataset, id_))[None].to(device) if net.emb else None
         with torch.autocast(device, dtype=torch.bfloat16):
-            p = torch.sigmoid(net(x).float())[0, 0].cpu().numpy()
+            p = torch.sigmoid(net(x, e).float())[0, 0].cpu().numpy()
         h, w = inp["sod"].shape
         m = (cv2.resize(p, (w, h), interpolation=cv2.INTER_LINEAR) * 255).round().astype(np.uint8)
         if out_dir is not None:
@@ -154,13 +179,33 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--width", type=int, default=1,
                     help="channel multiplier of the U-Net (1: 32-64-128-256, the paper's head; 2: 64-...-512)")
+    ap.add_argument("--sam-embed", action="store_true",
+                    help="also feed SAM 2.1's image embedding (sam_embed.py cache) into the last two encoder levels")
+    ap.add_argument("--eval-only", default=None,
+                    help="path of a trained head (.pt): no training, only write and score the maps of "
+                         "--val-datasets and --test-datasets with it (results/head/<tag>.json)")
     args = ap.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
     chans = channels(args.inputs)
-    parts = [SodSamSet(args.sod_model, spec, args.size, True, chans, args.prompt) for spec in args.train_dataset]
+    tag = args.tag or f"{args.sod_model}_head"
+    ckpt_dir = Path(__file__).resolve().parents[1] / "results" / "head"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    emb = 256 if args.sam_embed else 0
+    if args.eval_only:
+        net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb).to(device)
+        net.load_state_dict(torch.load(args.eval_only, map_location=device))   # strict: architecture must match
+        test = {}
+        for ds in args.val_datasets + args.test_datasets:
+            test[ds] = predict_maps(net, args.sod_model, ds, args.size, device,
+                                    data.run_dir(tag, split_spec(ds)[0], "sod"), chans, args.prompt)
+            print(metrics.format_row(f"{ds} {tag}", test[ds]), flush=True)
+        (ckpt_dir / f"{tag}.json").write_text(json.dumps({"args": vars(args), "test": test}, indent=1))
+        return
+    parts = [SodSamSet(args.sod_model, spec, args.size, True, chans, args.prompt, args.sam_embed)
+             for spec in args.train_dataset]
     if args.max_train:
         for p in parts:
             p.ids = p.ids[:args.max_train]
@@ -168,22 +213,20 @@ def main():
     print("training images", len(train), {spec: len(p) for spec, p in zip(args.train_dataset, parts)}, flush=True)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers,
                         drop_last=True, pin_memory=device == "cuda", persistent_workers=args.workers > 0)
-    net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256))).to(device)
+    net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb).to(device)
     print("parameters", sum(p.numel() for p in net.parameters()), flush=True)
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * len(loader),
                                                 pct_start=0.1)
-    tag = args.tag or f"{args.sod_model}_head"
-    ckpt_dir = Path(__file__).resolve().parents[1] / "results" / "head"
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
     best, log, t0 = -1.0, [], time.time()
     for ep in range(args.epochs):
         net.train()
         tot = 0.0
-        for x, gt, _ in loader:
+        for x, gt, _, e in loader:
             x, gt = x.to(device, non_blocking=True), gt.to(device, non_blocking=True)
+            e = e.to(device, non_blocking=True) if emb else None
             with torch.autocast(device, dtype=torch.bfloat16):
-                logit = net(x)
+                logit = net(x, e)
             loss = loss_fn(logit.float(), gt)
             opt.zero_grad(set_to_none=True)
             loss.backward()

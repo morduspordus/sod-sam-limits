@@ -22,6 +22,8 @@ def f3(x):
 def sg(x):
     """Signed difference in the paper's style: +.045, $-$.008."""
     s = f"{abs(x):.3f}"[1:]
+    if s == ".000":
+        return s
     return ("+" if x >= 0 else "$-$") + s
 
 
@@ -32,8 +34,9 @@ def bold_max(vals):
 
 def outline(paper):
     rep = {m: json.loads((RES / "review2" / f"report_{m}.json").read_text()) for m in NAMES}
+    ci = json.loads((RES / "review2" / "outline_ci.json").read_text())       # scripts/outline_ci.py
     lines = [r"\begin{table*}[t]",
-             r"\caption{The outline at fair thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it) and at one half. A threshold chosen for each measure on the tuning images gives the SOD map's values within .010. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold.}",
+             r"\caption{The outline at fair thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it), at one half, and at the threshold that maximizes each measure on the tuning images. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold. The last row of each block is the paired difference between SAM's mean probability map and the SOD map, both at their tuned thresholds. $^{*}$ marks a 95\% bootstrap interval over images that excludes zero (the intervals are in the supplementary material).}",
              r"\label{tab:outline}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2.5pt}",
              r"\begin{tabular}{@{}ll" + "cc" * len(BENCH) + "@{}}", r"\toprule",
              " & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{SHORT[d]}}}" for d in BENCH) + r" \\",
@@ -43,6 +46,7 @@ def outline(paper):
         rows = []
         for label, get in (("SOD map, $\\Fmax$ threshold", lambda b, k: b["sod"][k]["fmax_thr"]),
                            ("SOD map, threshold 1/2", lambda b, k: b["sod"][k]["t128"]),
+                           ("SOD map, tuned thr.", lambda b, k: b["sod"][k]["tuned"]),
                            ("SAM, most confident mask", lambda b, k: b["sam_conf"][k]["binary"]),
                            ("SAM, its probability, tuned thr.", lambda b, k: b["sam_p1"][k]["tuned"]),
                            ("SAM, mean probability, tuned thr.", lambda b, k: b["sam_pmean"][k]["tuned"]),
@@ -51,25 +55,41 @@ def outline(paper):
             rows.append((label, [get(rep[m][d]["boundary"], k) for d in BENCH for k in ("tiou5", "bf")]))
         cols = list(zip(*[r[1] for r in rows]))
         boldcols = [bold_max(c) for c in cols]
+        n_rows = len(rows) + 1
         for i, (label, _) in enumerate(rows):
-            first = f"\\multirow{{{len(rows)}}}{{*}}{{{name}}}" if i == 0 else ""
+            first = f"\\multirow{{{n_rows}}}{{*}}{{{name}}}" if i == 0 else ""
             lines.append(f"{first} & {label} & " + " & ".join(bc[i] for bc in boldcols) + r" \\")
+        diffs = []
+        for d in BENCH:
+            for k in ("tiou5", "bf"):
+                v = ci[m][d][k]["pmean_tuned-sod_tuned"]
+                # the table's tuned rows and the interval script must agree on the means
+                assert abs(v["mean"] - (rep[m][d]["boundary"]["sam_pmean"][k]["tuned"]
+                                        - rep[m][d]["boundary"]["sod"][k]["tuned"])) < 1e-9, (m, d, k)
+                diffs.append(sg(v["mean"]) + ("$^{*}$" if v["ci"][0] > 0 or v["ci"][1] < 0 else ""))
+        lines.append(r" & {\scriptsize Mean prob.\ $-$ SOD map, tuned} & " + " & ".join(diffs) + r" \\")
         lines.append(r"\midrule" if m != list(NAMES)[-1] else r"\botrule")
     lines += [r"\end{tabular}", r"\end{table*}"]
     (paper / "tables" / "outline.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def twolab(paper):
-    d = json.loads((RES / "two_lab_floor.json").read_text())
-    sets = [("ECSSD", "ECSSD | same object (IoU >= .85)"), ("MSOD", "MSOD | same object (IoU >= .85)")]
+    floor = json.loads((RES / "two_lab_floor.json").read_text())                 # two_lab_floor.py
+    msra = json.loads((RES / "two_lab_msra.json").read_text())                   # two_lab_msra.py
+    msra_rev = json.loads((RES / "two_lab_msra_rev.json").read_text())           # two_lab_msra.py --reverse
+    same = "same object (IoU >= .85)"
+    d = {"ECSSD": floor[f"ECSSD | {same}"], "MSOD": floor[f"MSOD | {same}"],
+         "MSRA-B": msra[same], "MSRA10K": msra_rev[same]}
+    assert msra["reference"] == "MSRA-B" and msra_rev["reference"] == "MSRA10K"
+    sets = [("ECSSD", "ECSSD"), ("MSOD", "MSOD"), ("MSRA-B", "MSRA-B"), ("MSRA10K", "MSRA10K")]
     rows = [("Other lab's mask", "other lab"),
             ("Samba, threshold 1/2", "samba sod_t128"), ("Samba + SAM, most confident mask", "samba sam_conf"),
             ("Samba + tuned vote", "samba gc"),
             ("SelfReformer, threshold 1/2", "selfreformer sod_t128"),
             ("SelfReformer + SAM, most confident mask", "selfreformer sam_conf"),
             ("SelfReformer + tuned vote", "selfreformer gc")]
-    lines = [r"\begin{table}[t]",
-             r"\caption{Agreement of two labs. On images that appear in two datasets, the mask of the other lab, the SOD maps, SAM's masks, and the vote are scored against the evaluation dataset's ground truth, on the images where the other lab's mask agrees with the ground truth on the object (IoU $\geq .85$). The other labs are mainly MSOD and MSRA-B for ECSSD (and a few DUTS-TE and PASCAL-S images), and MSRA-B and ECSSD for MSOD. An image with two other labs counts once, with their mean. DUTS-TR copies (of HKU-IS images) are left out, since the SOD models were trained on them. $n$: images. The last rows give the paired difference between the SOD map at one half and the other lab's mask, with its 95\% bootstrap interval over images. The vote is not computed on MSOD, a tuning set. tIoU and BF as in Table~\ref{tab:outline}.}",
+    lines = [r"\begin{table*}[t]",
+             r"\caption{Agreement of two labs. On images that appear in two datasets, the mask of the other lab, the SOD maps, SAM's masks, and the vote are scored against the reference dataset's ground truth (column header), on the images where the other lab's mask agrees with the reference on the object (IoU $\geq .85$). The other labs are mainly MSOD and MSRA-B for ECSSD (and a few DUTS-TE and PASCAL-S images), and MSRA-B and ECSSD for MSOD. An image with two other labs counts once, with their mean. DUTS-TR copies (of HKU-IS images) are left out, since the SOD models were trained on them. The last two columns use the images shared by MSRA-B~\cite{jiang2013drfi} and MSRA10K~\cite{cheng2015msra10k}, with either as the reference, without the images of MSRA1K~\cite{achanta2009frequency}, which carry the same mask in both. $n$: images. The last rows give the paired difference between the SOD map at one half and the other lab's mask, with its 95\% bootstrap interval over images. The vote is not computed on MSOD and MSRA-B, the tuning sets. tIoU and BF as in Table~\ref{tab:outline}.}",
              r"\label{tab:twolab}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2.5pt}",
              r"\begin{tabular}{@{}l" + "cc" * len(sets) + "@{}}", r"\toprule",
              " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{s} ($n = {d[k]['n']}$)}}" for s, k in sets) + r" \\",
@@ -93,7 +113,7 @@ def twolab(paper):
                 cis.append(f"{{\\scriptsize [{sg(v['ci'][0])}, {sg(v['ci'][1])}]}}" if v else "--")
         lines.append(f"{label} & " + " & ".join(means) + r" \\")
         lines.append(" & " + " & ".join(cis) + r" \\")
-    lines += [r"\botrule", r"\end{tabular}", r"\end{table}"]
+    lines += [r"\botrule", r"\end{tabular}", r"\end{table*}"]
     (paper / "tables" / "twolab.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -102,7 +122,7 @@ def far(paper):
     rob = {m: json.loads((RES / "error_robust" / f"{m}_all5.json").read_text()) for m in models}
     rep = {m: json.loads((RES / "review2" / f"report_{m}.json").read_text()) for m in NAMES}
     lines = [r"\begin{table}[t]",
-             r"\caption{Where the error lies, by the distance $d$ to the ground-truth contour. Top: share (\%) of the wrong pixels of the SOD masks (threshold 1/2) with $d \leq 10$ pixels, as the range over five SOD models (SelfReformer, Samba, MDSAM, VSCode, VST++). Below, per SOD model: the share (\%) of the loss $1 - F$ of the SOD mask (at its $\Fmax$ threshold, so the rows use a different threshold than the top row) in each band, and the share of that loss that two oracles recover. The oracle picks per image the best of the SOD mask and SAM's three masks, and its gain is split by band (the bands' parts add up to the total within 5\%). The band oracle substitutes the best of SAM's masks only inside the band and keeps the SOD mask elsewhere, an upper bound for refining that band alone. Distances are to the nearest ground-truth pixel of the other label.}",
+             r"\caption{Where the error lies, by the distance $d$ to the ground-truth contour. Top: share (\%) of the wrong pixels of the SOD masks (threshold 1/2) with $d \leq 10$ pixels, as the range over five SOD models (SelfReformer, Samba, MDSAM, VSCode, VST++), with our maps of the last three (Table~\ref{tab:suppl_partc}). Table~\ref{tab:suppl_err_robust} uses their released maps, and its shares differ by up to a point. Second row: the boundary type's share (\%) of the loss, weighted as in Table~7 of the paper, as the range over the same five models. Below, per SOD model: the share (\%) of the loss $1 - F$ of the SOD mask (at its $\Fmax$ threshold, so the rows use a different threshold than the top row) in each band, and the share of that loss that two oracles recover. The oracle picks per image the best of the SOD mask and SAM's three masks, and its gain is split by band (the bands' parts add up to the total within 5\%). The band oracle substitutes the best of SAM's masks only inside the band and keeps the SOD mask elsewhere, an upper bound for refining that band alone. Distances are to the nearest ground-truth pixel of the other label.}",
              r"\label{tab:far}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{3pt}",
              r"\begin{tabular}{@{}ll" + "c" * len(BENCH) + "@{}}", r"\toprule",
              " & & " + " & ".join(SHORT[b] for b in BENCH) + r" \\", r"\midrule"]
@@ -111,6 +131,15 @@ def far(paper):
         v = [100 * rob[m][b]["pixel"]["<=10px"]["pooled"] for m in models]
         near.append(f"{min(v):.0f}--{max(v):.0f}")
     lines.append(r"\multicolumn{2}{@{}l}{Wrong pixels with $d \leq 10$ (5 models)} & " + " & ".join(near) + r" \\")
+    # the boundary type's share of the loss (Table 7 of the paper's weighting), range over the same five models
+    bnd = []
+    for b in BENCH:
+        v = []
+        for m in models:
+            loss = rob[m][b]["image"]["loss"]
+            v.append(100 * loss["boundary"] / sum(loss.values()))
+        bnd.append(f"{min(v):.0f}--{max(v):.0f}")
+    lines.append(r"\multicolumn{2}{@{}l}{Boundary type, share of the loss (5 models)} & " + " & ".join(bnd) + r" \\")
     bands = (("$d \\leq 3$", [0]), ("$3 < d \\leq 10$", [1, 2]), ("$d > 10$", [3]))
     for m, name in NAMES.items():
         lines.append(r"\midrule")
@@ -217,12 +246,13 @@ def suppl_ambiguity(paper):
     (paper / "tables" / "suppl_ambiguity.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     # table 2: multi-answer scores against random answers
     lines = [r"\begin{table*}[t]",
-             r"\caption{Multi-answer scores against random answers (PASCAL-S, Sect.~5.5 of the paper). Share (\%) of the $\Fmax$ error explained when answers given by at least the stated share of the subjects are admitted (real, with its 95\% bootstrap interval), the same with every distinct answer replaced by a random answer that differs from the ground truth by about the same area of segments and keeps its support (random, mean of three draws), and the difference real $-$ random in points with its paired 95\% bootstrap interval over images.}",
-             r"\label{tab:suppl_multi_null}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{3pt}",
-             r"\begin{tabular}{@{}lcccccc@{}}", r"\toprule",
-             r" & \multicolumn{3}{c}{$\geq \frac14$ of the subjects} & \multicolumn{3}{c}{any subject} \\",
-             r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
-             r"SOD model & real & random & difference & real & random & difference \\", r"\midrule"]
+             r"\caption{Multi-answer scores against random answers (PASCAL-S, Sect.~5.5 of the paper). Share (\%) of the $\Fmax$ error explained when answers given by at least the stated share of the subjects are admitted (real, with its 95\% bootstrap interval). Random: every distinct answer is replaced by a random answer that differs from the ground truth by about the same area of segments and keeps its support (mean of three draws). Near: the same, but each segment that the answer adds is replaced by a random segment of about the same size and the same distance to the ground truth (one of the five closest matches, never the answer's own segments; the added pixels lie a median 63 px from the ground truth, against 65 px for the real answers and 72 px for random). Differences real $-$ random and real $-$ near in points, with paired 95\% bootstrap intervals over images.}",
+             r"\label{tab:suppl_multi_null}", r"\centering", r"\scriptsize", r"\setlength{\tabcolsep}{2.5pt}",
+             r"\begin{tabular}{@{}lcccccccccc@{}}", r"\toprule",
+             r" & \multicolumn{5}{c}{$\geq \frac14$ of the subjects} & \multicolumn{5}{c}{any subject} \\",
+             r"\cmidrule(lr){2-6}\cmidrule(lr){7-11}",
+             r"SOD model & real & random & real $-$ random & near & real $-$ near & real & random & real $-$ random & near & real $-$ near \\",
+             r"\midrule"]
     for m in ["samba", "selfreformer", "mdsam", "vscode", "vstpp"]:
         ma = d["multi_answer_pascal"].get(m)
         if not ma:
@@ -231,10 +261,35 @@ def suppl_ambiguity(paper):
         for q in (">=0.25", "any"):
             v = ma[q]
             row += [f"{pct(v['explained'])} [{pct(v['ci'][0])}, {pct(v['ci'][1])}]", pct(v["random_answers"]),
-                    f"{pp(v['diff'])} [{pp(v['diff_ci'][0])}, {pp(v['diff_ci'][1])}]"]
+                    f"{pp(v['diff'])} [{pp(v['diff_ci'][0])}, {pp(v['diff_ci'][1])}]", pct(v["random_near"]),
+                    f"{pp(v['diff_near'])} [{pp(v['diff_near_ci'][0])}, {pp(v['diff_near_ci'][1])}]"]
         lines.append(" & ".join(row) + r" \\")
     lines += [r"\botrule", r"\end{tabular}", r"\end{table*}"]
     (paper / "tables" / "suppl_multi_null.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def suppl_outline_ci(paper):
+    """Table 5's paired differences with their bootstrap intervals (scripts/outline_ci.py)."""
+    ci = json.loads((RES / "review2" / "outline_ci.json").read_text())
+    pairs = (("pmean_tuned-sod_tuned", "Mean prob.\\ $-$ SOD map, both tuned"),
+             ("pmean_tuned-sod_t128", "Mean prob.\\ (tuned) $-$ SOD map at 1/2"),
+             ("p1_tuned-sod_tuned", "Most conf.\\ prob.\\ $-$ SOD map, both tuned"))
+    lines = [r"\begin{table*}[t]",
+             r"\caption{Paired differences of Table~5 of the paper with 95\% bootstrap intervals over images (2000 resamples). Each map is binarized at the threshold that maximizes the measure on the tuning images (tuned), or at one half. tIoU: trimap IoU within 5 pixels; BF: boundary F-measure with a 3-pixel tolerance.}",
+             r"\label{tab:suppl_outline_ci}", r"\centering", r"\scriptsize", r"\setlength{\tabcolsep}{2pt}",
+             r"\begin{tabular}{@{}ll" + "cc" * len(BENCH) + "@{}}", r"\toprule",
+             " & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{SHORT[d]}}}" for d in BENCH) + r" \\",
+             "".join(f"\\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(len(BENCH))),
+             "SOD model & Difference & " + " & ".join(["tIoU & BF"] * len(BENCH)) + r" \\", r"\midrule"]
+    for m, name in NAMES.items():
+        for i, (key, label) in enumerate(pairs):
+            first = f"\\multirow{{{2 * len(pairs)}}}{{*}}{{{name}}}" if i == 0 else ""
+            vals = [ci[m][d][k][key] for d in BENCH for k in ("tiou5", "bf")]
+            lines.append(f"{first} & {label} & " + " & ".join(sg(v["mean"]) for v in vals) + r" \\")
+            lines.append(" & & " + " & ".join(f"[{sg(v['ci'][0])}, {sg(v['ci'][1])}]" for v in vals) + r" \\")
+        lines.append(r"\midrule" if m != list(NAMES)[-1] else r"\botrule")
+    lines += [r"\end{tabular}", r"\end{table*}"]
+    (paper / "tables" / "suppl_outline_ci.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def suppl_hr_outline(paper):
@@ -272,6 +327,7 @@ def main():
     suppl_oracle_types(paper)
     suppl_ambiguity(paper)
     suppl_hr_outline(paper)
+    suppl_outline_ci(paper)
     print("wrote outline.tex, twolab.tex, far.tex, suppl_head_outline.tex, suppl_oracle_types.tex, suppl_ambiguity.tex")
 
 

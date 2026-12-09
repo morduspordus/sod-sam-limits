@@ -33,7 +33,7 @@ def main():
             ob = rep[m][b]["oracle_band"]
             x = 0.0
             for lab, sl, col in BANDS:
-                loss = sum(ob["loss"][j] for j in sl)             # per image, in units of F (sums to 1 - F^max)
+                loss = sum(ob["loss"][j] for j in sl)             # per image, in units of F (sums to 1 - F^max minus the share of empty-GT images)
                 rec = sum(ob["band_oracle_gain"][j] for j in sl)
                 ax.barh(y, loss, left=x, color=col, alpha=0.35, edgecolor="white", height=0.8)
                 ax.barh(y, min(rec, loss), left=x, color=col, alpha=1.0, edgecolor="white", height=0.8)

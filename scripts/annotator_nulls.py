@@ -192,6 +192,37 @@ def random_like(L, gseg, aseg, sizes, rng):
     return np.isin(L, list(out)) if out else np.zeros(L.shape, bool)
 
 
+def random_near(L, gseg, aseg, sizes, seg_dist, rng, k=5):
+    """Distance-matched random answer (Dec 9 reviews): as random_like for the GT segments the answer drops, but
+    each segment the answer ADDS is replaced by a random non-GT segment of about the same distance to the GT
+    and the same size: among the unused non-GT segments that the answer does not add, one of the k with the
+    smallest |log(distance ratio)| + |log(size ratio)| (distances + 1 px). seg_dist: distance of a segment's
+    nearest pixel to the GT. On 150 PASCAL-S images the added pixels of these answers lie at a median 63 px from
+    the GT (real answers 65 px, random_like 72 px)."""
+    drop_area = sum(sizes[s] for s in gseg - aseg)
+    out = set(gseg)
+    got = 0
+    for s in (rng.permutation(sorted(gseg)) if gseg else []):
+        if abs(got + sizes[s] - drop_area) >= abs(got - drop_area):
+            continue
+        out.discard(int(s))
+        got += sizes[s]
+    added = sorted(aseg - gseg)
+    pool = np.array([s for s in range(1, len(sizes)) if s not in gseg and s not in aseg and sizes[s] > 0], int)
+    used = np.zeros(len(pool), bool)
+    for s in (rng.permutation(added) if added else []):
+        if not (~used).any():
+            break
+        cost = (np.abs(np.log((seg_dist[pool] + 1) / (seg_dist[s] + 1))) + np.abs(np.log(sizes[pool] / sizes[s])))
+        cost[used] = np.inf
+        best = np.argsort(cost)[:k]
+        best = best[np.isfinite(cost[best])]
+        j = int(rng.choice(best))
+        used[j] = True
+        out.add(int(pool[j]))
+    return np.isin(L, list(out)) if out else np.zeros(L.shape, bool)
+
+
 def _multi(id_, seed):
     gt = data.load_gt("PASCAL-S", id_)
     if not gt.any():
@@ -212,6 +243,13 @@ def _multi(id_, seed):
     nulls = []
     for _ in range(N_NULL):
         nulls.append([(random_like(L, gseg, segments_of(L, a), sizes, rng), s) for a, s in distinct])
+    # distance-matched random answers (separate generator, so the first null is unchanged)
+    rng_near = np.random.default_rng(seed + int(id_) + 7919)
+    d_out = cv2.distanceTransform((~gt).astype(np.uint8), cv2.DIST_L2, 5)
+    seg_dist = np.full(len(sizes), np.inf)          # distance of a segment's nearest pixel to the GT
+    np.minimum.at(seg_dist, L.ravel(), d_out.ravel())
+    nulls_near = [[(random_near(L, gseg, segments_of(L, a), sizes, seg_dist, rng_near), s) for a, s in distinct]
+                  for _ in range(N_NULL)]
     rec = {}
     for model in PASCAL_MODELS:
         m = model_map(model, "PASCAL-S", id_, gt.shape)
@@ -219,7 +257,8 @@ def _multi(id_, seed):
             continue
         real = {q: metrics.f_curve(m, a) for q, a in choose(m, gt, cands).items()}
         null = [{q: metrics.f_curve(m, a) for q, a in choose(m, gt, nc).items()} for nc in nulls]
-        rec[model] = {"real": real, "null": null}
+        near = [{q: metrics.f_curve(m, a) for q, a in choose(m, gt, nc).items()} for nc in nulls_near]
+        rec[model] = {"real": real, "null": null, "null_near": near}
     return rec
 
 
@@ -291,22 +330,30 @@ def main():
             for q in LEVELS[1:]:
                 real = [x["real"] for x in rs]
                 nul = [[x["null"][k] for x in rs] for k in range(N_NULL)]
+                near = [[x["null_near"][k] for x in rs] for k in range(N_NULL)]
                 e = explained(real, q, None)
                 nulls = [explained(nk, q, None) for nk in nul]
-                boot, boot_d = [], []
+                nears = [explained(nk, q, None) for nk in near]
+                boot, boot_d, boot_dn = [], [], []
                 for _ in range(args.n_boot):       # paired over images: the same resample for real and random
                     idx = rng.integers(0, n, n)
                     br = explained([real[i] for i in idx], q, None)
                     bn = np.mean([explained([nk[i] for i in idx], q, None) for nk in nul])
+                    bnn = np.mean([explained([nk[i] for i in idx], q, None) for nk in near])
                     boot.append(br)
                     boot_d.append(br - bn)
-                out[level_name(q)] = {"explained": e, "ci": [float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))],
+                    boot_dn.append(br - bnn)
+                pc = lambda b: [float(np.percentile(b, 2.5)), float(np.percentile(b, 97.5))]
+                out[level_name(q)] = {"explained": e, "ci": pc(boot),
                                       "random_answers": float(np.mean(nulls)),
-                                      "diff": float(e - np.mean(nulls)),
-                                      "diff_ci": [float(np.percentile(boot_d, 2.5)), float(np.percentile(boot_d, 97.5))]}
+                                      "diff": float(e - np.mean(nulls)), "diff_ci": pc(boot_d),
+                                      "random_near": float(np.mean(nears)),
+                                      "diff_near": float(e - np.mean(nears)), "diff_near_ci": pc(boot_dn)}
             res["multi_answer_pascal"][model] = out
             print(f"multi-answer PASCAL-S {model}: " + "; ".join(
-                f"{k} {v['explained']:.0%} [{v['ci'][0]:.0%}, {v['ci'][1]:.0%}] random {v['random_answers']:.0%} diff {v['diff']:+.0%} [{v['diff_ci'][0]:+.0%}, {v['diff_ci'][1]:+.0%}]"
+                f"{k} {v['explained']:.0%} [{v['ci'][0]:.0%}, {v['ci'][1]:.0%}] random {v['random_answers']:.0%} "
+                f"diff {v['diff']:+.0%} [{v['diff_ci'][0]:+.0%}, {v['diff_ci'][1]:+.0%}] near {v['random_near']:.0%} "
+                f"diff {v['diff_near']:+.0%} [{v['diff_near_ci'][0]:+.0%}, {v['diff_near_ci'][1]:+.0%}]"
                 for k, v in out.items() if k != "n"), flush=True)
     OUT.write_text(json.dumps(res, indent=1))
 
