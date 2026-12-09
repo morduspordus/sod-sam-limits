@@ -10,6 +10,7 @@ with 95% intervals over 2000 resamples of the images (rng 0). Images with an emp
 
   python -I scripts/outline_ci.py
 """
+import argparse
 import json
 import pickle
 import sys
@@ -27,9 +28,13 @@ PAIRS = {"pmean_tuned-sod_tuned": (("sam_pmean", "tuned"), ("sod", "tuned")),
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--models", nargs="+", default=["samba", "selfreformer"])
+    ap.add_argument("--out", default="outline_ci.json")
+    args = ap.parse_args()
     out = {}
     rng = np.random.default_rng(0)
-    for m in ("samba", "selfreformer"):
+    for m in args.models:
         thr = json.loads((R2 / f"report_{m}.json").read_text())["thr_tuned"]
         out[m] = {"thr_tuned": thr}
         for ds in data.EVAL_DATASETS:
@@ -52,7 +57,7 @@ def main():
                 f"{meas} sod {res[meas]['sod_tuned']:.3f}/{res[meas]['sod_128']:.3f} pmean {res[meas]['sam_pmean_tuned']:.3f} "
                 f"d {res[meas]['pmean_tuned-sod_tuned']['mean']:+.3f} [{res[meas]['pmean_tuned-sod_tuned']['ci'][0]:+.3f}, "
                 f"{res[meas]['pmean_tuned-sod_tuned']['ci'][1]:+.3f}]" for meas in ("tiou5", "bf")), flush=True)
-    (R2 / "outline_ci.json").write_text(json.dumps(out, indent=1))
+    (R2 / args.out).write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

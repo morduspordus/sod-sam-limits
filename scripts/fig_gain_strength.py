@@ -76,18 +76,26 @@ def main():
         models[name] = (s, v)
         print(f"{name:14s} SOD " + " ".join(f"{x:.3f}" for x in s) + " | gain " + " ".join(f"{b - a:+.4f}" for a, b in zip(s, v)))
     markers = ["s", "D", "v", "^", "o", "P", "X"]
-    fig, axes = plt.subplots(1, len(BENCH), figsize=(13, 2.9), sharey=True)
+    # 2 x 3 grid at about the text width (6.7 in), so that 8-9 pt text stays legible in print; the 6th cell is the legend
+    fig, grid = plt.subplots(2, 3, figsize=(6.7, 4.6))
+    axes = grid.ravel()[:len(BENCH)]
     for j, (ax, b) in enumerate(zip(axes, BENCH)):
         for k, (name, (s, v)) in enumerate(models.items()):
-            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=42, color="0.15",
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=34, color="0.15", linewidths=0.9,
                        facecolors="0.15" if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
-        ax.set_title(b, fontsize=10)
-        ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=9)
-        ax.tick_params(labelsize=8)
+        ax.set_title(b, fontsize=9)
+        ax.set_ylim(-2, 37)
+        ax.tick_params(labelsize=7.5)
         ax.grid(alpha=0.25)
-    axes[0].set_ylabel("vote gain ($10^{-3}$ $F^{\\max}_\\beta$)", fontsize=9)
-    fig.legend(loc="upper center", ncol=len(models), fontsize=8, frameon=False, bbox_to_anchor=(0.5, 1.07))
+        if j >= 3 or j == 2:
+            ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=8)
+        if j in (0, 3):
+            ax.set_ylabel("vote gain ($10^{-3}$)", fontsize=8)
+    leg = grid.ravel()[-1]
+    leg.axis("off")
+    h, l = axes[0].get_legend_handles_labels()
+    leg.legend(h, l, loc="center", fontsize=8.5, frameon=False, title="SOD model", title_fontsize=8.5)
     fig.tight_layout()
     out = Path(args.out) if args.out else paper / "fig" / "gain_strength.pdf"
     fig.savefig(out, bbox_inches="tight")

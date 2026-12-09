@@ -36,7 +36,7 @@ def _image(id_, ds):
     G = data.load_gt(ds, id_).astype(bool)
     if not G.any():
         return None
-    inp = pipeline.load_inputs("gt", ds, "mask_zoom", id_, _image.scores)
+    inp = pipeline.load_inputs("gt", ds, _image.prompt, id_, _image.scores)
     dG = dist_to(contour(G))
     sam = [m.astype(bool) for m in inp["sam"]]
     pmean = np.round(np.mean([p.astype(np.float64) for p in inp["probs"]], axis=0)).astype(np.uint8)
@@ -47,14 +47,17 @@ def _image(id_, ds):
             "f_curve": metrics.f_curve(pmean, G).astype(np.float32)}
 
 
-def _init(scores):
+def _init(scores, prompt):
     _image.scores = scores
+    _image.prompt = prompt
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--datasets", nargs="+", default=data.EVAL_DATASETS)
     ap.add_argument("--write-gt", action="store_true")
+    ap.add_argument("--prompt", default="mask_zoom",
+                    help="SAM prompt of run_sam.py with three masks and --save-probs (mask_zoom, mask_zoom_binary, box_mask)")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     if args.write_gt:
@@ -70,8 +73,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     res = {}
     for ds in args.datasets:
-        scores = pipeline.load_scores("gt", ds, "mask_zoom")
-        with Pool(args.workers, initializer=_init, initargs=(scores,)) as pool:
+        scores = pipeline.load_scores("gt", ds, args.prompt)
+        with Pool(args.workers, initializer=_init, initargs=(scores, args.prompt)) as pool:
             recs = [r for r in pool.map(partial(_image, ds=ds), data.list_ids(ds), chunksize=16) if r]
         mean = lambda key, meas, t=None: float(np.mean([(r[key][t] if t is not None else r[key])[meas] for r in recs]))
         out = {"n": len(recs)}
@@ -83,7 +86,8 @@ def main():
         out["pmean_Fmax"] = float(np.mean([r["f_curve"] for r in recs], axis=0).max())
         res[ds] = out
         print(ds, json.dumps(out), flush=True)
-    (OUT / "summary.json").write_text(json.dumps(res, indent=1))
+    name = "summary.json" if args.prompt == "mask_zoom" else f"summary_{args.prompt}.json"
+    (OUT / name).write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":
