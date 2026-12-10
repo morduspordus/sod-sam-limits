@@ -55,7 +55,7 @@ def oracle_stats_table():
            "and largest/middle; cells: 4-connected regions of constant signature of the binarized SOD map and the "
            "three masks; one-candidate oracle: the best per image of the binarized SOD map, the three masks and "
            "the fixed rule, against the per-image rule of Table~7; last rows: the per-image rule's gain in summed "
-           "per-image $F$ by the error type of the SOD map (Sect.~5.4).}",
+           "per-image $F$ by the error type of the SOD map (Sect.~5.2 of the paper).}",
            "\\label{tab:suppl_oracle_stats}", "\\centering", "\\scriptsize", "\\setlength{\\tabcolsep}{3pt}",
            "\\begin{tabular}{@{}l" + "c" * len(BENCH) + "@{}}", "\\toprule",
            " & " + " & ".join(BENCH) + " \\\\", "\\midrule",

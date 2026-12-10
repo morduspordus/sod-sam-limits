@@ -71,7 +71,12 @@ def main():
     ap.add_argument("--overwrite", action="store_true", help="redo the stitch outputs (never sam_crops)")
     ap.add_argument("--no-counts", action="store_true", help="do not write missing sam_crops count maps")
     ap.add_argument("--fake", action="store_true", help="FakeRunner instead of SAM (CPU, no torch)")
+    ap.add_argument("--suffix", default="", help="appended to every output subdir, e.g. _hq for HQ-SAM 2 (SAM2_ROOT etc.)")
+    ap.add_argument("--shard", type=int, nargs=2, default=(0, 1), metavar=("I", "N"),
+                    help="only ids I, I+N, I+2N, ... of the sorted list (split a dataset over N jobs)")
     args = ap.parse_args()
+    i_shard, n_shard = args.shard
+    assert 0 <= i_shard < n_shard, args.shard
 
     names = variants(args.lams, args.sigmas)
     sam = None
@@ -79,11 +84,11 @@ def main():
         if ds.endswith(data.HR_SUFFIX):
             raise ValueError(f"{ds}: give the full-resolution name")
         sod_dir = data.run_dir(args.sod_model, ds, "sod")
-        out_dirs = {k: data.run_dir(args.sod_model, ds, f"stitch_{k}") for k in names}
-        meta_dir = data.run_dir(args.sod_model, ds, META)
-        crop_dir = data.run_dir(args.sod_model, ds, CROPS_SUB)
+        out_dirs = {k: data.run_dir(args.sod_model, ds, f"stitch_{k}{args.suffix}") for k in names}
+        meta_dir = data.run_dir(args.sod_model, ds, META + args.suffix)
+        crop_dir = data.run_dir(args.sod_model, ds, CROPS_SUB + args.suffix)
         stats = []
-        for id_ in tqdm(data.list_ids(ds)[:args.limit], desc=f"stitch/{ds}"):
+        for id_ in tqdm(data.list_ids(ds)[:args.limit][i_shard::n_shard], desc=f"stitch/{ds}"):
             # never overwrite: any of the three files present -> the counts are not written
             need_counts = not args.no_counts and not any(
                 (crop_dir / f"{id_}{suf}").exists() for suf in (".json", "_n.png", "_cov.png"))

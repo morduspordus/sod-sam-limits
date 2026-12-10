@@ -44,7 +44,7 @@ def outline(paper):
     rep = {m: json.loads((RES / "review2" / f"report_{m}.json").read_text()) for m in NAMES}
     ci = json.loads((RES / "review2" / "outline_ci.json").read_text())       # scripts/outline_ci.py
     lines = [r"\begin{table*}[t]",
-             r"\caption{The outline at fair thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it), at one half, and at the threshold that maximizes each measure on the tuning images. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold. The last row of each block is the paired difference between SAM's mean probability map and the SOD map, both at their tuned thresholds. $^{*}$ marks a 95\% bootstrap interval over images that excludes zero (the intervals are in the supplementary material).}",
+             r"\caption{The outline at fair thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it), at one half, and at the threshold that maximizes each measure on the tuning images. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold. The last row of each block is the paired difference between SAM's mean probability map and the SOD map, both at their tuned thresholds. $^{*}$ marks a 95\% bootstrap interval over images that excludes zero (the intervals are in Table~\ref{tab:suppl_outline_ci}).}",
              r"\label{tab:outline}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2.5pt}",
              r"\begin{tabular}{@{}ll" + "cc" * len(BENCH) + "@{}}", r"\toprule",
              " & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{SHORT[d]}}}" for d in BENCH) + r" \\",
@@ -89,6 +89,16 @@ def twolab(paper):
     d = {"ECSSD": floor[f"ECSSD | {same}"], "MSOD": floor[f"MSOD | {same}"],
          "MSRA-B": msra[same], "MSRA10K": msra_rev[same]}
     assert msra["reference"] == "MSRA-B" and msra_rev["reference"] == "MSRA10K"
+    # the MSRA rows take their intervals from the bootstrap of Table S32 (twolab_filter.py, filter .85), so the
+    # two tables print the same intervals (the means are identical; two_lab_msra.py ran its own bootstrap)
+    filt = json.loads((RES / "twolab_filter.json").read_text())
+    for k in ("MSRA-B", "MSRA10K"):
+        f = filt[k]["0.85"]
+        assert f["n"] == d[k]["n"], (k, f["n"], d[k]["n"])
+        for m in ("samba", "selfreformer"):
+            for mm in ("tiou5", "bf"):
+                assert abs(f[f"{m} {mm}"]["mean"] - d[k][f"{m} diff {mm}"]["mean"]) < 1e-9, (k, m, mm)
+                d[k][f"{m} diff {mm}"]["ci"] = f[f"{m} {mm}"]["ci"]
     sets = [("ECSSD", "ECSSD"), ("MSOD", "MSOD"), ("MSRA-B", "MSRA-B"), ("MSRA10K", "MSRA10K")]
     lines = [r"\begin{table*}[t]",
              r"\caption{Agreement of two labs. On images that appear in two datasets, the mask of the other lab and the SOD map at one half are scored against the reference dataset's ground truth, on the images where the other lab's mask agrees with the reference on the object (IoU $\geq .85$; Table~\ref{tab:suppl_twolab_filter} varies this filter). For ECSSD, the other labs are mainly MSOD and MSRA-B (and a few DUTS-TE and PASCAL-S images), for MSOD mainly MSRA-B and ECSSD. An image with two other labs counts once, with their mean. DUTS-TR copies (of HKU-IS images) are left out, since the SOD models were trained on them. The last two rows use the images shared by MSRA-B~\cite{jiang2013drfi} and MSRA10K~\cite{cheng2015msra10k}, with either as the reference, without the images of MSRA1K~\cite{achanta2009frequency}, which carry the same mask in both. $n$: images. The right columns give the paired difference between the SOD map and the other lab's mask, with its 95\% bootstrap interval over images below it. tIoU and BF as in Table~\ref{tab:outline}.}",

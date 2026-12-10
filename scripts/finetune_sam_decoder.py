@@ -9,6 +9,11 @@ MSRA-B1K, as for the head. The refined map (SAM's probability, pasted into the c
 <OUT_ROOT>/<sod>_samft/<dataset>/sod/<id>.png and scored on the test sets.
 
   python scripts/finetune_sam_decoder.py --sod-model samba --epochs 8 --tag samba_samft
+
+Round-5 reviews: --lora-rank R also adapts the image encoder, with low-rank adapters (LoRA, B initialized to 0)
+on the qkv projection of every Hiera attention block, trained with --lora-lr; the encoder then runs with
+gradients (set_image_grad, the body of SAM2ImagePredictor.set_image without its no_grad).
+--train-dataset DUTS-TR with --sod-model samba_oof trains on the out-of-fold Samba maps of DUTS-TR.
 """
 import argparse
 import copy
@@ -29,6 +34,44 @@ from sodsam.sam_prompting import SamRunner, sod_box
 MASK_SIZE = 256
 
 
+class LoRALinear(torch.nn.Module):
+    """y = W x + b + (alpha / r) B A x, with the base layer frozen; B = 0 at the start, so y is unchanged."""
+
+    def __init__(self, base, r, alpha):
+        super().__init__()
+        self.base, self.scale = base, alpha / r
+        self.A = torch.nn.Parameter(torch.randn(r, base.in_features, device=base.weight.device) / base.in_features ** 0.5)
+        self.B = torch.nn.Parameter(torch.zeros(base.out_features, r, device=base.weight.device))
+
+    def forward(self, x):
+        return self.base(x) + (x @ self.A.t().to(x.dtype) @ self.B.t().to(x.dtype)) * self.scale
+
+
+def add_lora(model, r, alpha):
+    """LoRA on the qkv projection of every Hiera block; returns the new parameters."""
+    params = []
+    for blk in model.image_encoder.trunk.blocks:
+        lin = LoRALinear(blk.attn.qkv, r, alpha)
+        blk.attn.qkv = lin
+        params += [lin.A, lin.B]
+    return params
+
+
+def set_image_grad(pred, image):
+    """SAM2ImagePredictor.set_image without @torch.no_grad (same body), so the encoder's LoRA gets gradients."""
+    pred.reset_predictor()
+    pred._orig_hw = [image.shape[:2]]
+    x = pred._transforms(image)[None, ...].to(pred.device)
+    backbone_out = pred.model.forward_image(x)
+    _, vision_feats, _, _ = pred.model._prepare_backbone_features(backbone_out)
+    if pred.model.directly_add_no_mem_embed:
+        vision_feats[-1] = vision_feats[-1] + pred.model.no_mem_embed
+    feats = [feat.permute(1, 2, 0).view(1, -1, *feat_size)
+             for feat, feat_size in zip(vision_feats[::-1], pred._bb_feat_sizes[::-1])][::-1]
+    pred._features = {"image_embed": feats[-1], "high_res_feats": feats[:-1]}
+    pred._is_image_set = True
+
+
 def zoom_crop(sod, threshold=127.0, margin=0.25, max_frac=0.3):
     """The crop (X0, Y0, X1, Y1) of SamRunner.from_zoom, or None for the whole image (same rule and constants)."""
     h, w = sod.shape
@@ -46,7 +89,7 @@ def soft_prompt(sod_c, device):
     return torch.from_numpy(m.astype(np.float32))[None, None].to(device)
 
 
-def forward(runner, img, sod):
+def forward(runner, img, sod, grad_encoder=False):
     """Logits of SAM's single-mask output at the resolution of the (cropped) image, and the crop."""
     crop = zoom_crop(sod)
     if crop is not None:
@@ -56,7 +99,10 @@ def forward(runner, img, sod):
     model = pred.model
     # set_image runs under torch.no_grad (not inference_mode), so its features can feed the trainable decoder
     with torch.autocast("cuda", dtype=torch.bfloat16):
-        pred.set_image(np.ascontiguousarray(img))
+        if grad_encoder:
+            set_image_grad(pred, np.ascontiguousarray(img))
+        else:
+            pred.set_image(np.ascontiguousarray(img))
         sparse, dense = model.sam_prompt_encoder(points=None, boxes=None, masks=soft_prompt(sod, runner.device))
         high_res = [f[0].unsqueeze(0) for f in pred._features["high_res_feats"]]
         low, _, _, _ = model.sam_mask_decoder(
@@ -119,6 +165,13 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, default=0, help="debug: only this many training images")
     ap.add_argument("--tag", required=True)
+    ap.add_argument("--lora-rank", type=int, default=0, help="> 0: LoRA of this rank on the encoder's qkv layers")
+    ap.add_argument("--lora-alpha", type=float, default=16.0)
+    ap.add_argument("--lora-lr", type=float, default=1e-4)
+    ap.add_argument("--max-hours", type=float, default=0,
+                    help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
+    ap.add_argument("--eval-only", action="store_true",
+                    help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
@@ -130,21 +183,33 @@ def main():
     dec = model.sam_mask_decoder
     for p in dec.parameters():
         p.requires_grad_(True)
-    n_par = sum(p.numel() for p in dec.parameters())
+    lora = add_lora(model, args.lora_rank, args.lora_alpha) if args.lora_rank else []
+    n_par = sum(p.numel() for p in dec.parameters()) + sum(p.numel() for p in lora)
     ids = data.list_ids(args.train_dataset)[: args.limit or None]
     steps = args.epochs * (len(ids) // args.accum)
-    opt = torch.optim.AdamW(dec.parameters(), lr=args.lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=max(steps, 1), pct_start=0.1)
+    groups = [{"params": list(dec.parameters()), "lr": args.lr}] + ([{"params": lora, "lr": args.lora_lr}] if lora else [])
+    opt = torch.optim.AdamW(groups, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[g["lr"] for g in groups], total_steps=max(steps, 1),
+                                                pct_start=0.1)
     out = Path(__file__).resolve().parents[1] / "results" / "samft"
     out.mkdir(parents=True, exist_ok=True)
-    print(f"training {len(ids)} images, decoder parameters {n_par}, {steps} steps", flush=True)
-    val0 = {ds: evaluate(runner, args.sod_model, ds) for ds in args.val_datasets}
-    best_f = float(np.mean([v["Fmax"] for v in val0.values()]))
-    best_state = copy.deepcopy(dec.state_dict())
-    log = [{"epoch": -1, "val": val0}]
-    print("epoch -1 (zero-shot) val F " + " ".join(f"{d}:{v['Fmax']:.4f}" for d, v in val0.items()), flush=True)
+    trained = {"dec": dec, **({"lora": torch.nn.ParameterList(lora)} if lora else {})}
+    snapshot = lambda: {k: copy.deepcopy(m.state_dict()) for k, m in trained.items()}
+    if args.eval_only:
+        best_state = torch.load(out / f"{args.tag}.pt", map_location="cpu")
+        assert set(best_state) == set(trained), (set(best_state), set(trained))
+        log, best_f, epochs = [], None, []
+        print(f"eval only: loaded {out / f'{args.tag}.pt'}", flush=True)
+    else:
+        print(f"training {len(ids)} images, decoder parameters {n_par}, {steps} steps", flush=True)
+        val0 = {ds: evaluate(runner, args.sod_model, ds) for ds in args.val_datasets}
+        best_f = float(np.mean([v["Fmax"] for v in val0.values()]))
+        best_state = snapshot()
+        log = [{"epoch": -1, "val": val0}]
+        print("epoch -1 (zero-shot) val F " + " ".join(f"{d}:{v['Fmax']:.4f}" for d, v in val0.items()), flush=True)
+        epochs = range(args.epochs)
     t0 = time.time()
-    for ep in range(args.epochs):
+    for ep in epochs:
         dec.train()
         tot, n = 0.0, 0
         opt.zero_grad(set_to_none=True)
@@ -152,7 +217,7 @@ def main():
             img, sod, gt = inputs(args.sod_model, args.train_dataset, id_)
             if rng.random() < 0.5:
                 img, sod, gt = (np.ascontiguousarray(a[:, ::-1]) for a in (img, sod, gt))
-            logits, crop = forward(runner, img, sod)
+            logits, crop = forward(runner, img, sod, grad_encoder=bool(lora))
             if crop is not None:
                 X0, Y0, X1, Y1 = crop
                 gt = gt[Y0:Y1, X0:X1]
@@ -173,10 +238,15 @@ def main():
               + f" ({time.time() - t0:.0f}s)", flush=True)
         if f > best_f:
             best_f = f
-            best_state = copy.deepcopy(dec.state_dict())
-    dec.load_state_dict(best_state)
+            best_state = snapshot()
+        if args.max_hours and time.time() - t0 > args.max_hours * 3600:
+            print(f"stopping after epoch {ep}: {args.max_hours} h passed", flush=True)
+            break
+    for k, m in trained.items():
+        m.load_state_dict(best_state[k])
     dec.eval()
-    torch.save(best_state, out / f"{args.tag}.pt")
+    if not args.eval_only:
+        torch.save(best_state, out / f"{args.tag}.pt")
     test = {}
     for ds in args.test_datasets:
         test[ds] = evaluate(runner, args.sod_model, ds, out_tag=args.tag)
