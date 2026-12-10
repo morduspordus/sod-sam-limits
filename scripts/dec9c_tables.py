@@ -164,6 +164,18 @@ def oof_table(paper):
     bs = load(D9C / "oof" / "oof_samba_hz_oof_s0_boot.json")
     rows.append([r"\quad first seed $-$ Samba map"]
                 + _diff_cells(bs, "x-sod", SETS, [oof[0][d]["Fmax"] - s for d, s in zip(SETS, sod)]))
+    # the vote (full energy) tuned on the out-of-fold maps (oof_vote_all.sbatch); the paper's vote in that run must
+    # reproduce the paper's numbers
+    ve = load(D9C / "oof" / "eval_samba_oof_vote.json")["datasets"]
+    k0 = "v2:results/tune2/samba_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all.json"
+    kd = "v2:results/tune2/samba_oof_DUTS-TR_mask_zoom_linear_paper_binary_all.json"
+    for d, s, v in zip(SETS, sod, vote):
+        assert abs(ve[d]["sod"]["Fmax"] - s) < 1e-9 and abs(ve[d][k0]["Fmax"] - v) < 1e-9, d
+    vd = [ve[d][kd]["Fmax"] for d in SETS]
+    bs = {**load(D9C / "oof" / "oof_vote.json"), **load(D9C / "oof" / "oof_vote_soc.json")}
+    rows.append(["tuned vote, DUTS-TR, out-of-fold maps"] + [f3(v) for v in vd])
+    rows.append([r"\quad $-$ Samba map"] + _diff_cells(bs, "dtr-sod", SETS, [a - b for a, b in zip(vd, sod)]))
+    rows.append([r"\quad $-$ tuned vote (paper)"] + _diff_cells(bs, "dtr-gc", SETS, [a - b for a, b in zip(vd, vote)]))
     r4 = load(D9 / "samba_samft.json")["test"]
     ft = load(D9C / "oof" / "samba_oof_samft.json")["test"]
     rows.append([r"fine-tuned decoder, MSRA-B4K (Table~\ref{tab:suppl_samft})"] + [f3(r4[d]["Fmax"]) for d in SETS])
@@ -177,12 +189,13 @@ def oof_table(paper):
                 + [f3((fold["A"][d] + fold["B"][d]) / 2) for d in DS] + ["--"])
     cap = (r"Training on out-of-fold Samba maps of DUTS-TR ($\Fmax$). Samba is retrained with its official recipe "
            r"(ImageNet-initialized backbone, 50 epochs, last epoch, no selection on a test set) on each half of "
-           r"DUTS-TR, and each model computes the maps of the other half. These out-of-fold maps have the quality of "
-           r"maps of unseen images and the annotation convention of the benchmarks. SAM~2.1 (zoom-in prompt) is run "
+           r"DUTS-TR, and each model computes the maps of the other half. These out-of-fold maps are maps of images "
+           r"the model has not seen, with the annotation convention of the benchmarks. SAM~2.1 (zoom-in prompt) is run "
            r"on them, and the head and the decoder of Table~\ref{tab:suppl_samft} are trained on them, selected on "
-           r"MSOD and MSRA-B1K, and applied to the released Samba's maps of the benchmarks. $^{\dagger}$: the first "
+           r"MSOD and MSRA-B1K, and applied to the released Samba's maps of the benchmarks. The vote (with its "
+           r"pairwise terms) is tuned on them with the paper's search. $^{\dagger}$: the first "
            r"run (Table~\ref{tab:suppl_soc}). The decoder run stopped at the time limit of the job after 6 of its 8 "
-           r"epochs, 3 epochs past its selected one (epoch 3). Rows ``$-$ Samba map'': gain with its paired 95\% "
+           r"epochs, 3 epochs past its selected one (epoch 3). Rows ``$-$'': difference with its paired 95\% "
            r"bootstrap interval, $^{*}$: the interval excludes zero. Last row: the retrained models themselves on the "
            r"benchmarks.")
     (paper / "tables" / "suppl_oof.tex").write_text(
