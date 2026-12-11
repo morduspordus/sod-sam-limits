@@ -219,13 +219,19 @@ def samft(paper):
             star = "$^{*}$" if r["F_ci"][0] > 0 or r["F_ci"][1] < 0 else ""
             cells.append(f"{sg(r['F_diff'])}{star} {{\\scriptsize [{sg(r['F_ci'][0])}, {sg(r['F_ci'][1])}]}}")
         rows.append([f"{name}, fine-tuned $-$ SOD map"] + cells)
+        # two more training runs (seeds 1 and 2, jobs/dec10/samft_b4k_seeds.sbatch); the first run's bootstrap is
+        # keyed samft-sod, the seeds' x-sod
+        from dec9c_tables import _seed_rows                                    # dec9c_tables imports this module
+        rows += _seed_rows(ft, {k.replace("samft-sod/", "x-sod/"): v for k, v in bs.items()}, f"{m}_samft", sod)
         if m == "samba":
             rows.append(r"\midrule")
     cap = (r"SAM~2.1 with a fine-tuned mask decoder as the refiner ($\Fmax$). The prompt is the paper's (zoom-in crop, "
            r"the soft SOD map as the mask prompt); the image and prompt encoders stay frozen; the mask decoder is "
            r"trained on MSRA-B4K with SAM's single-mask output (BCE + Dice, 8 epochs, epoch selected on MSOD and "
-           r"MSRA-B1K), and its probability map is the refined map. Last row of each block: gain over the SOD map with "
-           r"its paired 95\% bootstrap interval; $^{*}$: the interval excludes zero. SOC as in Table~\ref{tab:suppl_soc}.")
+           r"MSRA-B1K), and its probability map is the refined map. Rows ``fine-tuned $-$ SOD map'': gain over the SOD map with "
+           r"its paired 95\% bootstrap interval; $^{*}$: the interval excludes zero. SOC as in Table~\ref{tab:suppl_soc}. "
+           r"Two more training runs with other seeds, selected in the same way, give the mean of three runs and the "
+           r"gains of runs 2 and 3.")
     (paper / "tables" / "suppl_samft.tex").write_text(
         table("tab:suppl_samft", cap, [""] + [SHORT.get(d, "SOC") for d in sets], rows, "@{}l" + "c" * len(sets) + "@{}",
               star=True), encoding="utf-8")
