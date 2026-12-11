@@ -268,6 +268,7 @@ def main():
     name += (f"_lo{args.lo_model}" if args.lo_model else "") + ("_band" if args.band else "")
     name += (f"_bin{args.bin}" if args.bin_file else "") + (f"_lim{args.limit}" if args.limit else "")
     name += f"_seed{args.seed}" if args.seed else ""     # seed 0 keeps the paper's file names
+    name += f"_beta{metrics.BETA2:g}" if metrics.BETA2 != 0.3 else ""   # SODSAM_BETA2 runs never overwrite the paper's
     out = {"model": model, "prompt": args.prompt, "neg_prompt": args.neg_prompt,
            "sod_model2": args.sod_model2, "lo_model": args.lo_model, "band": args.band, "params": th,
            "tune": tune_m, "test": test_m,

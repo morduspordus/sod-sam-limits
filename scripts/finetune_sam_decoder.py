@@ -164,6 +164,9 @@ def main():
     ap.add_argument("--accum", type=int, default=8, help="images per optimizer step")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit", type=int, default=0, help="debug: only this many training images")
+    ap.add_argument("--subset", type=int, default=0,
+                    help="> 0: train on a fixed random subset of this many training images (Dec 11 size control)")
+    ap.add_argument("--subset-seed", type=int, default=0)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--lora-rank", type=int, default=0, help="> 0: LoRA of this rank on the encoder's qkv layers")
     ap.add_argument("--lora-alpha", type=float, default=16.0)
@@ -186,6 +189,10 @@ def main():
     lora = add_lora(model, args.lora_rank, args.lora_alpha) if args.lora_rank else []
     n_par = sum(p.numel() for p in dec.parameters()) + sum(p.numel() for p in lora)
     ids = data.list_ids(args.train_dataset)[: args.limit or None]
+    if args.subset:                                     # fixed random subset, independent of the training seed
+        srng = np.random.RandomState(args.subset_seed)
+        ids = [ids[j] for j in sorted(srng.choice(len(ids), size=args.subset, replace=False))]
+        print(f"training subset: {len(ids)} images of {args.train_dataset} (subset seed {args.subset_seed})")
     steps = args.epochs * (len(ids) // args.accum)
     groups = [{"params": list(dec.parameters()), "lr": args.lr}] + ([{"params": lora, "lr": args.lora_lr}] if lora else [])
     opt = torch.optim.AdamW(groups, weight_decay=1e-4)

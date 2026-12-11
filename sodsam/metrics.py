@@ -15,9 +15,14 @@ Before 2026-11-01 the module replicated the MATLAB toolbox of the first submissi
 in: max (not min-max) normalization with rounding for F, F averaged over non-empty GTs only, MAE of
 map / 255, and E binarized at > (strictly) the threshold, which empties binary maps covering half the image.
 """
+import os
+
 import numpy as np
 
 EPS = np.finfo(np.float64).eps
+# beta^2 of the F curve. Default 0.3 (the paper). SODSAM_BETA2=1 makes every user of f_curve (tune2, fuse_eval,
+# bootstrap_ci, Fmax in aggregate) score F with beta^2 = 1 instead (Dec 11 reviews, the vote retuned for beta^2 = 1).
+BETA2 = float(os.environ.get("SODSAM_BETA2", "0.3"))
 
 
 def _round_half_away(x):
@@ -40,8 +45,11 @@ def f_curve(pred, gt):
     n[n == 0] = 1
     precision = t / n
     recall = t / max(np.count_nonzero(gt), 1)
-    num = 1.3 * precision * recall
-    return num / np.where(num == 0, 1, 0.3 * precision + recall)
+    if BETA2 == 0.3:                                    # the paper's measure, bit-identical to the original code
+        num = 1.3 * precision * recall
+        return num / np.where(num == 0, 1, 0.3 * precision + recall)
+    num = (1 + BETA2) * precision * recall
+    return num / np.where(num == 0, 1, BETA2 * precision + recall)
 
 
 def mae(pred, gt):
