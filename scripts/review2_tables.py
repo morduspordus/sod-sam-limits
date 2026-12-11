@@ -371,7 +371,7 @@ def suppl_hr_outline(paper):
     d = json.loads((RES / "review2" / "hr_summary.json").read_text())
     pm = {"birefnet": "BiRefNet", "isnet": "IS-Net", "pgnet": "PGNet"}
     lines = [r"\begin{table*}[t]",
-             r"\caption{The outline on the high-resolution test sets (Sect.~5.1 of the paper), at the 1024-pixel working resolution, against the ground truth resized to it. Trimap IoU (tIoU) and boundary F-measure (BF) of the SOD map at one half and at its $\Fmax$ threshold, and of SAM's most confident mask (zoom-in prompt). Right: share (\%) of the SOD mask's loss within 3 pixels of the contour, and the share of that loss that the one-candidate oracle and the band oracle (Table~\ref{tab:far}) recover. The SOD map's $\Fmax$ threshold is the exact one.}",
+             r"\caption{The outline on the high-resolution test sets (Sect.~5.1 of the paper), at the 1024-pixel working resolution, against the ground truth resized to it. Trimap IoU (tIoU) and boundary F-measure (BF) of the SOD map at one half and at its $\Fmax$ threshold, and of SAM's most confident mask (zoom-in prompt). Right: share (\%) of the SOD mask's loss within 3 pixels of the contour, and the share of that loss that the one-candidate oracle and the band oracle (Table~\ref{m-tab:far} of the paper) recover. The SOD map's $\Fmax$ threshold is the exact one.}",
              r"\label{tab:suppl_hr_outline}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{3pt}",
              r"\begin{tabular}{@{}llccccccccc@{}}", r"\toprule",
              r" & & \multicolumn{2}{c}{SOD, 1/2} & \multicolumn{2}{c}{SOD, $\Fmax$ thr.} & \multicolumn{2}{c}{SAM} & \multicolumn{3}{c}{$d \leq 3$} \\",

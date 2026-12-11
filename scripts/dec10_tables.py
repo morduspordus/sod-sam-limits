@@ -100,7 +100,7 @@ def scaled_table(paper):
     cap = (r"Where the error lies, with one binarization. Each SOD map is binarized once per benchmark, at the "
            r"threshold of its $\Fmax$, and the loss $1 - F$, the wrong pixels, and the error type all use that mask "
            r"(Table~\ref{m-tab:errors} of the paper types the error from the map at 127/255 of its maximum). "
-           r"Ranges over the five SOD models of Table~\ref{tab:far} (our maps of "
+           r"Ranges over the five SOD models of Table~\ref{m-tab:far} of the paper (our maps of "
            r"MDSAM, VSCode, and VST++). Distances are to the ground-truth contour, with the cutoff fixed (10 pixels, "
            r"the paper's), scaled to the object ($r_G$ is the radius of a disk with the area of the ground truth), or "
            r"scaled to the image (its longer side). The loss of an image is split in proportion to its wrong pixels. "

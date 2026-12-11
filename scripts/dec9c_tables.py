@@ -264,7 +264,7 @@ def hr_native_table(paper):
            r"the most confident masks of the crops blended with Gaussian weights, and the SOD mask outside the crops. "
            r"HQ: HQ-SAM~2 in place of SAM~2.1. tIoU and BF use the paper's widths scaled to the image ($5s$ and $3s$ "
            r"pixels, $s$ = longest side / 1024). Right: mean per-image $F$ of the vote (paper's parameters, tuned on "
-           r"DIS-VD) at full resolution, with the 1K masks and with the native crops (Table~\ref{tab:hr} gives "
+           r"DIS-VD) at full resolution, with the 1K masks and with the native crops (Table~\ref{m-tab:hr} of the paper gives "
            r"$\Fmax$ at 1K, so its values differ). --: not run (HQ-SAM~2 on native "
            r"crops only with BiRefNet on DIS, the vote on native crops only on DIS).")
     t = table("tab:suppl_hr_native", cap, hdr, rows, "@{}ll" + "c" * (2 * len(cols) + 2) + "@{}", star=True)
