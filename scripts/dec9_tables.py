@@ -130,7 +130,7 @@ def soc(paper):
            r"validation set, whose images with a salient object we use ($n$). Nothing was tuned or chosen on SOC: "
            r"the SOD maps come from the released weights, SAM uses the zoom-in prompt, the vote the paper's parameters, "
            r"and the head is the paper's first training run. Gains over the SOD map with paired 95\% bootstrap "
-           r"intervals; $^{*}$: the interval excludes zero.")
+           r"intervals. $^{*}$: the interval excludes zero.")
     (paper / "tables" / "suppl_soc.tex").write_text(
         table("tab:suppl_soc", cap, ["SOD model", "$n$", "SOD map", "SAM", "Vote", "Head", "Vote $-$ SOD", "Head $-$ SOD"],
               rows, star=True), encoding="utf-8")
@@ -153,7 +153,7 @@ def embed(paper):
         info[m] = {"diff": (emb.mean(0) - base.mean(0)).round(4).tolist(), "emb_minus_sod": (emb.mean(0) - sod).round(4).tolist()}
     cap = (r"The fusion head with SAM's frozen image features ($\Fmax$, mean $\pm$ standard deviation over three "
            r"training runs). SAM~2.1's image embedding ($256 \times 64 \times 64$, of the whole image) is projected by "
-           r"$1 \times 1$ convolutions and concatenated to the input of the head's two coarsest encoder levels; all "
+           r"$1 \times 1$ convolutions and concatenated to the input of the head's two coarsest encoder levels, and all "
            r"else is as in the paper (trained on MSRA-B4K, epoch selected on MSOD and MSRA-B1K). The last row of each "
            r"block is the difference of the means.")
     (paper / "tables" / "suppl_sam_embed.tex").write_text(
@@ -226,10 +226,10 @@ def samft(paper):
         if m == "samba":
             rows.append(r"\midrule")
     cap = (r"SAM~2.1 with a fine-tuned mask decoder as the refiner ($\Fmax$). The prompt is the paper's (zoom-in crop, "
-           r"the soft SOD map as the mask prompt); the image and prompt encoders stay frozen; the mask decoder is "
+           r"the soft SOD map as the mask prompt). The image and prompt encoders stay frozen, and the mask decoder is "
            r"trained on MSRA-B4K with SAM's single-mask output (BCE + Dice, 8 epochs, epoch selected on MSOD and "
            r"MSRA-B1K), and its probability map is the refined map. Rows ``fine-tuned $-$ SOD map'': gain over the SOD map with "
-           r"its paired 95\% bootstrap interval; $^{*}$: the interval excludes zero. SOC as in Table~\ref{tab:suppl_soc}. "
+           r"its paired 95\% bootstrap interval. $^{*}$: the interval excludes zero. SOC as in Table~\ref{tab:suppl_soc}. "
            r"Two more training runs with other seeds, selected in the same way, give the mean of three runs and the "
            r"gains of runs 2 and 3.")
     (paper / "tables" / "suppl_samft.tex").write_text(

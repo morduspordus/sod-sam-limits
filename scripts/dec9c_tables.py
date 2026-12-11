@@ -73,7 +73,7 @@ def metrics_table(paper):
              r"than recall. The weighted $F$-measure~\cite{margolin2014evaluate} (PySODMetrics' implementation, "
              r"threshold-free), $F^{\max}$ with $\beta^2 = 1$, and the boundary $F$-measure of Table~\ref{m-tab:outline} of the paper, "
              r"with every soft map binarized at one half and the vote as it is. In parentheses: the difference from "
-             r"the SOD map, computed before rounding; $^{*}$: its paired 95\% bootstrap interval over images "
+             r"the SOD map, computed before rounding. $^{*}$: its paired 95\% bootstrap interval over images "
              r"excludes zero. The head's per-image values are averaged over its three training runs.}",
              r"\label{tab:suppl_metrics_more}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{3pt}"]
     lines += resize([r"\begin{tabular}{@{}lccccc@{}}", r"\toprule"] + body + [r"\botrule", r"\end{tabular}"])
@@ -166,7 +166,7 @@ def samft2_table(paper):
            r"rank 8) on the query, key, and value projections of every attention block of SAM's image encoder are "
            r"trained with it (learning rate $10^{-4}$). The epoch with the highest mean $\Fmax$ on MSOD and MSRA-B1K "
            r"is selected (epoch 0: SAM before training). The long run of Samba reached the time limit of the job "
-           r"after 16 of its 20 epochs, 14 epochs past its selected one. Rows ``$-$ SOD map'': gain over the SOD map with its paired 95\% bootstrap interval; "
+           r"after 16 of its 20 epochs, 14 epochs past its selected one. Rows ``$-$ SOD map'': gain over the SOD map with its paired 95\% bootstrap interval. "
            r"$^{*}$: the interval excludes zero. For Samba with LoRA, two more training runs with other seeds "
            r"(selected in the same way) give the mean of three runs and the gains of runs 2 and 3.")
     (paper / "tables" / "suppl_samft2.tex").write_text(
