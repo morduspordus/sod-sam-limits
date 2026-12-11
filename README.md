@@ -80,6 +80,18 @@ Added in the second round of the revision:
   (`train_ranker.py --train-dataset MSRA-B4K --tag _b4k`, after `--build-cache --datasets MSRA-B4K`).
   The main tables give the head as the mean of its three seeds (`paper_tables.py`, `head_mean`).
 
+Added in the later rounds (v1.6; job scripts in `jobs/dec*`):
+
+- `SODSAM_BETA2=1` scores F with beta^2 = 1 in every user of `sodsam/metrics.py` (`tune2.py`, `fuse_eval.py`,
+  `bootstrap_ci.py`), and `tune2.py` then appends `_beta1` to its output, for the vote retuned for beta^2 = 1;
+- `finetune_sam_decoder.py --subset <n> --subset-seed <s>` trains the decoder on a random subset of its training
+  set (the 3950-image DUTS-TR control);
+- `dutstr_bench_dups.py` and `dutstr_dup_rescore.py` the benchmark images that duplicate DUTS-TR training images,
+  and the main results without them;
+- `dec10_tables.py` and `variant_summary_table.py --paper <dir>` the one-binarization error table, the
+  same-object outline table, and Table S1, which summarizes every variant against its reference;
+- `bootstrap_ci.py --b 10000` for the primary comparisons with 10000 resamples.
+
 ## License
 
 MIT; see `LICENSE`. SAM 2, the SOD models and the datasets have their own licenses.
