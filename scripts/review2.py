@@ -56,7 +56,7 @@ def iou(a, b):
 
 def bscores(P, G, dG):
     b = boundary_scores(P, G, dG)
-    return {"bf": b["bf"], "tiou5": b["tiou5"], "iou": iou(P, G)}
+    return {"bf": b["bf"], "bf_p": b["bf_p"], "bf_r": b["bf_r"], "tiou5": b["tiou5"], "iou": iou(P, G)}
 
 
 def _curve(id_, sod_model, ds):
@@ -64,7 +64,9 @@ def _curve(id_, sod_model, ds):
     return metrics.f_curve(data.read_png(data.run_dir(sod_model, ds, "sod") / f"{id_}.png"), gt)
 
 
-def _image(id_, sod_model, ds, prompt, thr, bench):
+def _image(id_, sod_model, ds, prompt, thr, bench, extra=(), head_mean=False):
+    """extra: (name, model) pairs of further soft maps (data.OUT_ROOT/<model>/<ds>/sod/<id>.png), scored as the head
+    where they exist; head_mean: also the pixel mean of the head maps <sod>_hz, <sod>_hz_s1 and <sod>_hz_s2."""
     inp = pipeline.load_inputs(sod_model, ds, prompt, id_, _image.scores)
     G = inp["gt"].astype(bool)
     rec = {"id": id_, "gt_empty": not G.any()}
@@ -78,6 +80,18 @@ def _image(id_, sod_model, ds, prompt, thr, bench):
     hp = data.OUT_ROOT / f"{sod_model}_hz" / ds / "sod" / f"{id_}.png"
     if hp.exists():
         maps["head"] = data.read_png(hp)
+    soft_keys = set(SOFT)
+    for name, model in extra:
+        p = data.OUT_ROOT / model / ds / "sod" / f"{id_}.png"
+        if p.exists():
+            maps[name] = data.read_png(p)
+            soft_keys.add(name)
+    if head_mean:
+        hps = [data.OUT_ROOT / f"{sod_model}_hz{s}" / ds / "sod" / f"{id_}.png" for s in ("", "_s1", "_s2")]
+        if all(p.exists() for p in hps):
+            maps["head_mean"] = np.round(np.mean([data.read_png(p).astype(np.float64) for p in hps],
+                                                 axis=0)).astype(np.uint8)
+            soft_keys.add("head_mean")
     k_conf = int(np.argmax(inp["scores"]))
     if bench:
         maps["sam_conf"] = sam[k_conf]
@@ -91,7 +105,7 @@ def _image(id_, sod_model, ds, prompt, thr, bench):
         maps["sam_pmean"] = np.round(np.mean([p.astype(np.float64) for p in probs], axis=0)).astype(np.uint8)
     bnd = {}
     for k, m in maps.items():
-        if k in SOFT:
+        if k in soft_keys:
             x = levels(m)
             ts = THRESHOLDS + ((thr,) if k == "sod" and thr not in THRESHOLDS else ())   # + the exact F^max thr
             bnd[k] = {t: bscores(x >= t, G, dG) for t in ts}
@@ -136,7 +150,9 @@ def _init(scores):
 
 
 def run(args):
-    OUT.mkdir(parents=True, exist_ok=True)
+    out_dir = OUT / args.out_tag if args.out_tag else OUT
+    out_dir.mkdir(parents=True, exist_ok=True)
+    extra = tuple(tuple(e.split("=", 1)) for e in args.extra)
     for ds in args.datasets:
         bench = ds in data.EVAL_DATASETS or args.hr
         ids = data.list_ids(ds)
@@ -144,9 +160,10 @@ def run(args):
         with Pool(args.workers, initializer=_init, initargs=(scores,)) as pool:
             curves = pool.map(partial(_curve, sod_model=args.sod_model, ds=ds), ids, chunksize=16)
             thr = 255 - int(np.argmax(np.mean(curves, axis=0)))
-            f = partial(_image, sod_model=args.sod_model, ds=ds, prompt=args.prompt, thr=thr, bench=bench)
+            f = partial(_image, sod_model=args.sod_model, ds=ds, prompt=args.prompt, thr=thr, bench=bench,
+                        extra=extra, head_mean=args.head_mean)
             recs = list(tqdm(pool.imap(f, ids, chunksize=8), total=len(ids), desc=f"{args.sod_model} {ds}"))
-        with open(OUT / f"{args.sod_model}_{ds}.pkl", "wb") as fh:
+        with open(out_dir / f"{args.sod_model}_{ds}.pkl", "wb") as fh:
             pickle.dump({"thr": thr, "records": recs}, fh)
         print(f"{args.sod_model} {ds}: {len(recs)} images, SOD F^max threshold {thr}", flush=True)
 
@@ -305,6 +322,9 @@ def main():
     ap.add_argument("--datasets", nargs="+", default=data.EVAL_DATASETS + data.TUNE_DATASETS)
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--out-tag", default="", help="run: write the records to results/review2/<tag>/ (not the paper's)")
+    ap.add_argument("--extra", nargs="*", default=[], help="run: further soft maps name=model (scored as the head)")
+    ap.add_argument("--head-mean", action="store_true", help="run: also the mean map of the three head runs")
     ap.add_argument("--hr", action="store_true", help="treat the datasets as test sets (high-resolution -1k copies)")
     ap.add_argument("--hr-report", action="store_true", help="write results/review2/hr_summary.json (HR_SETS)")
     args = ap.parse_args()

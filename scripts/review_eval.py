@@ -82,8 +82,8 @@ def boundary_scores(P, G, dG):
         rec = float((dist_to(bP)[bG] <= BF_TOL).mean())
         bf = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
     else:
-        bf = 1.0 if bP.any() == bG.any() else 0.0
-    out = {"bf": bf}
+        bf = prec = rec = 1.0 if bP.any() == bG.any() else 0.0
+    out = {"bf": bf, "bf_p": prec, "bf_r": rec}
     for w in BANDS:
         band = dG <= w
         u = ((P | G) & band).sum()
