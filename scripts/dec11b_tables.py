@@ -35,9 +35,11 @@ def sgn(x):
     return ("+" if r > 0 else "$-$") + f"{abs(r):.3f}"[1:]
 
 
-def diff(b):
+def diff(b, stack=False):
     star = "$^{*}$" if b["F_ci"][0] > 0 or b["F_ci"][1] < 0 else ""
     lo, hi = b["F_ci"]
+    if stack:                   # interval under the difference (keeps Table S9 within the text width)
+        return f"\\begin{{tabular}}[t]{{@{{}}c@{{}}}}{sgn(b['F_diff'])}{star} \\\\ {{\\scriptsize [{sgn(lo)}, {sgn(hi)}]}}\\end{{tabular}}"
     return f"{sgn(b['F_diff'])}{star} {{\\scriptsize [{sgn(lo)}, {sgn(hi)}]}}"
 
 
@@ -55,7 +57,7 @@ for i, (m, name) in enumerate((("samba", "Samba"), ("selfreformer", "SelfReforme
     for label, key in (("SOD map", "sod"), ("tuned vote (paper)", PAPER.format(m=m)), ("vote retuned for $\\beta^2 = 1$", RETUNED.format(m=m))):
         lines.append(f"{name}, {label} & " + " & ".join(num(ev[d][key]["Fmax"]) for d in DS) + r" \\")
     for label, k in (("paper's vote $-$ SOD map", "p-sod"), ("retuned vote $-$ SOD map", "b-sod"), ("retuned vote $-$ paper's vote", "b-p")):
-        lines.append(f"\\quad {label} & " + " & ".join(diff(bt[f"{k}/{d}"]) for d in DS) + r" \\")
+        lines.append(f"\\quad {label} & " + " & ".join(diff(bt[f"{k}/{d}"], stack=True) for d in DS) + r" \\")
 lines += [r"\botrule", r"\end{tabular}", r"\end{table*}"]
 (T / "suppl_beta1.tex").write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
 print("wrote", T / "suppl_beta1.tex")
