@@ -1,6 +1,11 @@
-"""E_s of the vote with empty maps scored as empty (all background) instead of PySODMetrics' whole image."""
+"""E_s of the vote with empty maps scored as empty (all background) instead of PySODMetrics' whole image
+(IJCV minor 14). With a non-empty ground truth both constant maps get the same enhanced-alignment score.
+
+  python -I scripts/es_empty_check.py
+"""
 import json, sys
-sys.path.insert(0, r"C:\Users\oveksler\Home\Projects\VS\sod_sam")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 from sodsam import data, metrics
 
