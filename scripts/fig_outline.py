@@ -115,7 +115,8 @@ def overlay(out):
     fig, axes = plt.subplots(1, len(panels), figsize=(7.0, 1.95))
     for ax, (ds, id_, df, target, im) in zip(axes, panels):
         ax.imshow(im, interpolation="none")
-        ax.set_title(f"{ds}\nBF {df:+.3f}", fontsize=9)
+        bf = f"{df:+.3f}".replace("0.", ".").replace("-", "−")   # the paper's style, e.g. -.013
+        ax.set_title(f"{ds}\nBF {bf}", fontsize=9)
         ax.axis("off")
     handles = [Line2D([], [], color=np.array(COL[k]) / 255, lw=2, label=lab) for k, lab in
                (("gt", "ground truth"), ("sod", "Samba map, tuned"), ("sam", "SAM mean map, tuned"))]

@@ -37,9 +37,7 @@ def main():
                 rec = sum(ob["band_oracle_gain"][j] for j in sl)
                 ax.barh(y, loss, left=x, color=col, alpha=0.35, edgecolor="white", height=0.8)
                 ax.barh(y, min(rec, loss), left=x, color=col, alpha=1.0, edgecolor="white", height=0.8)
-                if loss - min(rec, loss) >= 0.011:          # the recovered share of the band, where the light part fits it
-                    ax.text(x + loss - 0.0007, y, f"{100 * rec / loss:.0f}%", ha="right", va="center", fontsize=10,
-                            color="0.15")
+                # no in-bar labels (Dec 13 reviews): the shares are in Table 8
                 x += loss
             ticks.append(y)
             labels.append(f"{b}, {name}")
