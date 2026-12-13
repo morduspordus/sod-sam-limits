@@ -15,6 +15,8 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
+RECENT = ("Samba", "VSCode-S", "VST++-B", "MDSAM")     # the four recent models, zoomed where they overlap
+INSET = ("DUTS-TE", "PASCAL-S", "HKU-IS")
 PARTC = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
 # label, fuse_eval json, (paper table, block key; None for the main tables)
 MODELS = [
@@ -95,6 +97,37 @@ def main():
             ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=10.5)
         if j in (0, 3):
             ax.set_ylabel("vote gain ($10^{-3}$)", fontsize=10.5)
+    # zoomed inset of the four recent models where their markers overlap (Dec 13 reviews), placed where it covers no
+    # marker: candidate boxes in axes fractions, the first that contains no point (with a margin) is used
+    fig.canvas.draw()
+    recent = [k for k, name in enumerate(models) if name in RECENT]
+    for j, (ax, b) in enumerate(zip(axes, BENCH)):
+        if b not in INSET:
+            continue
+        pts = [(s[j], (v[j] - s[j]) * 1000) for s, v in models.values()]
+        frac = [ax.transLimits.transform(p) for p in pts]
+        box = None
+        for x0, y0 in ((0.08, 0.1), (0.3, 0.1), (0.4, 0.1), (0.08, 0.58), (0.3, 0.58), (0.55, 0.58), (0.3, 0.34), (0.55, 0.34)):
+            w, h = 0.34, 0.32
+            if all(not (x0 - 0.08 < fx < x0 + w + 0.08 and y0 - 0.09 < fy < y0 + h + 0.09) for fx, fy in frac):
+                box = (x0, y0, w, h)
+                break
+        if box is None:
+            print(f"note: no free place for the inset on {b}")
+            continue
+        sub = [pts[k] for k in recent]
+        xs, ys = [p[0] for p in sub], [p[1] for p in sub]
+        dx, dy = max(xs) - min(xs), max(ys) - min(ys)
+        ins = ax.inset_axes(box)
+        for k, (name, (s, v)) in enumerate(models.items()):
+            if k in recent:
+                ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=34, color="0.15", linewidths=0.9,
+                            facecolors="0.15" if k in (0, 4) else "none", zorder=3)
+        ins.set_xlim(min(xs) - 0.15 * dx - 0.001, max(xs) + 0.15 * dx + 0.001)
+        ins.set_ylim(min(ys) - 0.2 * dy - 0.4, max(ys) + 0.2 * dy + 0.4)
+        ins.set_xticks([])
+        ins.set_yticks([])                  # the main axes give the scale
+        ax.indicate_inset_zoom(ins, edgecolor="0.4", alpha=0.8)
     leg = grid.ravel()[-1]
     leg.axis("off")
     h, l = axes[0].get_legend_handles_labels()
