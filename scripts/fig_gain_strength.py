@@ -82,11 +82,13 @@ def main():
     axes = grid.ravel()[:len(BENCH)]
     for j, (ax, b) in enumerate(zip(axes, BENCH)):
         for k, (name, (s, v)) in enumerate(models.items()):
-            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=60, color="0.15", linewidths=1.1,
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=42, color="0.15", linewidths=1.0,
                        facecolors="0.15" if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
+        ax.margins(x=0.09)                     # no marker cut at the panel edge
         ax.set_title(b, fontsize=11.5)
-        ax.set_ylim(-2, 37)
+        top = max((v[j] - s[j]) * 1000 for s, v in models.values())   # own y range per panel, so the recent models separate
+        ax.set_ylim(-0.08 * top - 0.5, 1.12 * top)
         ax.tick_params(labelsize=9.5)
         ax.grid(alpha=0.25)
         if j >= 3 or j == 2:
