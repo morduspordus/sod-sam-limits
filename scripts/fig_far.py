@@ -37,8 +37,8 @@ def main():
                 rec = sum(ob["band_oracle_gain"][j] for j in sl)
                 ax.barh(y, loss, left=x, color=col, alpha=0.35, edgecolor="white", height=0.8)
                 ax.barh(y, min(rec, loss), left=x, color=col, alpha=1.0, edgecolor="white", height=0.8)
-                if loss - min(rec, loss) >= 0.0065:          # the recovered share of the band, where the light part fits it
-                    ax.text(x + loss - 0.0007, y, f"{100 * rec / loss:.0f}%", ha="right", va="center", fontsize=6,
+                if loss - min(rec, loss) >= 0.0085:          # the recovered share of the band, where the light part fits it
+                    ax.text(x + loss - 0.0007, y, f"{100 * rec / loss:.0f}%", ha="right", va="center", fontsize=8,
                             color="0.15")
                 x += loss
             ticks.append(y)
@@ -46,13 +46,14 @@ def main():
             y += 1
         y += 0.6
     ax.set_yticks(ticks)
-    ax.set_yticklabels(labels, fontsize=7.5)
+    ax.set_yticklabels(labels, fontsize=10)
     ax.invert_yaxis()
-    ax.set_xlabel("loss $1 - F$ of the SOD mask at its $F^{\\max}_\\beta$ threshold", fontsize=8.5)
-    ax.tick_params(axis="x", labelsize=8)
+    ax.set_xlabel("loss $1 - F$ of the SOD mask at its $F^{\\max}_\\beta$ threshold", fontsize=11)
+    ax.tick_params(axis="x", labelsize=10)
     handles = [Patch(color=c, alpha=0.35, label=lab) for lab, _, c in BANDS]
-    handles.append(Patch(color="0.3", label="recoverable by the band oracle (darker part)"))
-    ax.legend(handles=handles, fontsize=7.5, loc="lower right", frameon=False)
+    handles.append(Patch(color="0.3", label="recoverable by the band oracle"))
+    # the rows above DUT-OMRON end before .1, so the legend goes right of the middle at the top
+    ax.legend(handles=handles, fontsize=9.5, loc="upper left", bbox_to_anchor=(0.52, 1.0), frameon=False)
     ax.grid(axis="x", alpha=0.25)
     fig.tight_layout()
     out = Path(args.out) if args.out else Path(args.paper) / "fig" / "far_bands.pdf"

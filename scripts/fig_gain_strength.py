@@ -18,11 +18,11 @@ BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 PARTC = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
 # label, fuse_eval json, (paper table, block key; None for the main tables)
 MODELS = [
-    ("Samba", ROOT / "results" / "eval_samba_zoom_5300.json", ("main_samba.tex", None)),
+    ("Samba", ROOT / "results" / "eval_samba_zoom_5300.json", ("main.tex", 5)),
     ("VSCode-S", PARTC / "eval_partc_vscode.json", ("suppl_partc.tex", "VSCode-S")),
     ("VST++-B", PARTC / "eval_partc_vstpp.json", ("suppl_partc.tex", "VST++-B")),
     ("MDSAM", PARTC / "eval_partc_mdsam.json", ("suppl_partc.tex", "MDSAM")),
-    ("SelfReformer", ROOT / "results" / "eval_selfreformer_zoom_5300.json", ("main_selfreformer.tex", None)),
+    ("SelfReformer", ROOT / "results" / "eval_selfreformer_zoom_5300.json", ("main.tex", 0)),
     ("U$^2$-Net", ROOT / "results" / "eval_u2net_zoom.json", ("suppl_partc.tex", "U$^2$-Net")),
     ("U$^2$-Netp", ROOT / "results" / "eval_u2netp_zoom.json", ("suppl_partc.tex", "U$^2$-Netp")),
 ]
@@ -36,21 +36,22 @@ def from_json(path):
     return sod, [v[0] for v in vote]
 
 
-def row_values(tex, label_regex):
-    """The five three-decimal numbers of the first line matching label_regex."""
+def row_values(tex, label_regex, offset=0):
+    """Five three-decimal numbers, from position offset, of the first line matching label_regex."""
     for line in tex.splitlines():
         if re.search(label_regex, line):
             nums = re.findall(r"(?<![\d.])\.\d{3}", line)
-            if len(nums) >= 5:
-                return [float(x) for x in nums[:5]]
+            if len(nums) >= offset + 5:
+                return [float(x) for x in nums[offset:offset + 5]]
     raise ValueError(f"no row matching {label_regex}")
 
 
 def from_table(paper, table, key):
     tex = (paper / "tables" / table).read_text(encoding="utf-8")
     blocks = tex.split("\\midrule")
-    if key is None:                                   # main tables: SOD block first, then the tuned vote block
-        return row_values(blocks[1], r"Fmax"), next(row_values(b, r"Fmax") for b in blocks if "Tuned" in b)
+    if isinstance(key, int):                          # main.tex: SelfReformer columns 0-4, Samba 5-9; SOD block first
+        return (row_values(blocks[1], r"Fmax", key),
+                next(row_values(b, r"Fmax", key) for b in blocks if "Tuned" in b))
     block = next((b for b in blocks if f"{{{key}}}" in b), None)
     if block is None:
         return None
@@ -81,21 +82,21 @@ def main():
     axes = grid.ravel()[:len(BENCH)]
     for j, (ax, b) in enumerate(zip(axes, BENCH)):
         for k, (name, (s, v)) in enumerate(models.items()):
-            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=34, color="0.15", linewidths=0.9,
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=60, color="0.15", linewidths=1.1,
                        facecolors="0.15" if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
-        ax.set_title(b, fontsize=9)
+        ax.set_title(b, fontsize=11.5)
         ax.set_ylim(-2, 37)
-        ax.tick_params(labelsize=7.5)
+        ax.tick_params(labelsize=9.5)
         ax.grid(alpha=0.25)
         if j >= 3 or j == 2:
-            ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=8)
+            ax.set_xlabel("SOD map $F^{\\max}_\\beta$", fontsize=10.5)
         if j in (0, 3):
-            ax.set_ylabel("vote gain ($10^{-3}$)", fontsize=8)
+            ax.set_ylabel("vote gain ($10^{-3}$)", fontsize=10.5)
     leg = grid.ravel()[-1]
     leg.axis("off")
     h, l = axes[0].get_legend_handles_labels()
-    leg.legend(h, l, loc="center", fontsize=8.5, frameon=False, title="SOD model", title_fontsize=8.5)
+    leg.legend(h, l, loc="center", fontsize=10.5, frameon=False, title="SOD model", title_fontsize=10.5)
     fig.tight_layout()
     out = Path(args.out) if args.out else paper / "fig" / "gain_strength.pdf"
     fig.savefig(out, bbox_inches="tight")
