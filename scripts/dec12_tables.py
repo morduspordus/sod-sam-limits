@@ -25,8 +25,16 @@ def num(x):
     return s.replace("0.", ".").replace("-", "$-$")
 
 
+def bound(x):
+    """An interval bound; four decimals where three would print .000 (as Table S-bootstrap)."""
+    s = f"{x:+.3f}"
+    if s in ("+0.000", "-0.000"):
+        s = f"{x:+.4f}"
+    return s.replace("0.", ".", 1).replace("-", "$-$")
+
+
 def cell(c):
-    return f"{num(c['mean'])} [{num(c['ci'][0])}, {num(c['ci'][1])}]"
+    return f"{num(c['mean'])} [{bound(c['ci'][0])}, {bound(c['ci'][1])}]" + ("$^{*}$" if sig(c) else "")
 
 
 def sig(c):
@@ -48,7 +56,8 @@ def enc_table(p, cl):
          r"the logit of the map (Binary and Logit of Table~\ref{tab:suppl_prompt}). (d) The rule ``Samba mask or at least two of SAM's three masks'' minus "
          r"the Samba mask, both at one half (paper's prompt). (e) SAM's most confident mask minus the Samba mask at "
          r"one half (paper's prompt). tIoU: trimap IoU within 5 pixels. BF: boundary F-measure with a 3-pixel "
-         r"tolerance, BF-P and BF-R its precision and recall.}",
+         r"tolerance, BF-P and BF-R its precision and recall. $^{*}$: the interval excludes zero. Bounds that would "
+         r"round to .000 are given with four decimals.}",
          r"\label{tab:suppl_outline_enc}", r"\centering", r"\scriptsize", r"\setlength{\tabcolsep}{2.5pt}",
          r"\resizebox{\linewidth}{!}{%", r"\begin{tabular}{@{}llccccc@{}}", r"\toprule",
          r" & & \multicolumn{3}{c}{SAM's mean probability map, tuned} & \multicolumn{2}{c}{At one half} \\",

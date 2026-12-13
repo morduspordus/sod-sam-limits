@@ -34,7 +34,7 @@ from sodsam import data, pipeline
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
-SHOW = ["DUTS-TE", "ECSSD", "DUT-OMRON", "HKU-IS"]
+SHOW = BENCH
 COL = {"gt": (0, 200, 0), "sod": (230, 30, 30), "sam": (40, 90, 255)}
 
 
@@ -98,24 +98,24 @@ def overlay(out):
         # zoom: a square of a third of the object's larger side, centred where the two outlines disagree most
         # (largest box-filtered density of S xor A)
         ys, xs = np.nonzero(g)
-        side = max(int(max(np.ptp(ys), np.ptp(xs)) / 3), 40)
+        side = max(int(max(np.ptp(ys), np.ptp(xs)) / 2), 60)
+        h, w = g.shape
+        side = min(side, h, w)
         dens = cv2.boxFilter((S ^ A).astype(np.float32), -1, (side, side))
         cy, cx = np.unravel_index(np.argmax(dens), dens.shape)
-        h, w = g.shape
         y0 = int(np.clip(cy - side // 2, 0, h - side)); x0 = int(np.clip(cx - side // 2, 0, w - side))
         sl = (slice(y0, y0 + side), slice(x0, x0 + side))
-        z = 240 // side + 1                                                   # nearest upsampling, so pixels stay visible
+        # native pixels (no upsampling); the contour of each mask is its inner boundary, one pixel wide
         im = (img[sl].astype(np.float64) * .6 + 255 * .4).astype(np.uint8)   # lighten so the contours stand out
-        im = np.repeat(np.repeat(im, z, 0), z, 1)
         for key, M in (("gt", g), ("sod", S), ("sam", A)):
-            c = np.repeat(np.repeat(contour(M)[sl], z, 0), z, 1)
+            c = (M & ~cv2.erode(M.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool))[sl]
             im[c] = COL[key]
         panels.append((ds, id_, df, target, im))
         print(f"{ds}: {id_} BF diff {df:+.3f} (mean {target:+.3f})")
-    fig, axes = plt.subplots(1, len(panels), figsize=(7.0, 2.3))
+    fig, axes = plt.subplots(1, len(panels), figsize=(7.0, 1.95))
     for ax, (ds, id_, df, target, im) in zip(axes, panels):
-        ax.imshow(im, interpolation="nearest")
-        ax.set_title(f"{ds}, BF {df:+.3f}", fontsize=9.5)
+        ax.imshow(im, interpolation="none")
+        ax.set_title(f"{ds}\nBF {df:+.3f}", fontsize=9)
         ax.axis("off")
     handles = [Line2D([], [], color=np.array(COL[k]) / 255, lw=2, label=lab) for k, lab in
                (("gt", "ground truth"), ("sod", "Samba map, tuned"), ("sam", "SAM mean map, tuned"))]
