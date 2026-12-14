@@ -11,12 +11,14 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+matplotlib.rcParams["pdf.fonttype"] = 42      # TrueType, not Type 3 (Dec 13b reviews)
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 RECENT = ("Samba", "VSCode-S", "VST++-B", "MDSAM")     # the four recent models, zoomed where they overlap
-INSET = ("DUTS-TE", "PASCAL-S", "HKU-IS")
+INSET = ("DUTS-TE", "ECSSD", "PASCAL-S", "HKU-IS")
 PARTC = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
 # label, fuse_eval json, (paper table, block key; None for the main tables)
 MODELS = [
@@ -107,9 +109,11 @@ def main():
         pts = [(s[j], (v[j] - s[j]) * 1000) for s, v in models.values()]
         frac = [ax.transLimits.transform(p) for p in pts]
         box = None
-        for x0, y0 in ((0.08, 0.1), (0.3, 0.1), (0.4, 0.1), (0.08, 0.58), (0.3, 0.58), (0.55, 0.58), (0.3, 0.34), (0.55, 0.34)):
+        # the inset's own tick labels (Dec 13b reviews) sit left of and below it, so it starts at >= 0.17 and the
+        # free margin on those sides is wider
+        for x0, y0 in ((0.2, 0.2), (0.4, 0.2), (0.6, 0.2), (0.2, 0.6), (0.4, 0.6), (0.6, 0.6), (0.4, 0.4), (0.6, 0.4), (0.5, 0.64), (0.62, 0.64)):
             w, h = 0.34, 0.32
-            if all(not (x0 - 0.08 < fx < x0 + w + 0.08 and y0 - 0.09 < fy < y0 + h + 0.09) for fx, fy in frac):
+            if all(not (x0 - 0.17 < fx < x0 + w + 0.06 and y0 - 0.17 < fy < y0 + h + 0.07) for fx, fy in frac):
                 box = (x0, y0, w, h)
                 break
         if box is None:
@@ -123,10 +127,12 @@ def main():
             if k in recent:
                 ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=34, color="0.15", linewidths=0.9,
                             facecolors="0.15" if k in (0, 4) else "none", zorder=3)
-        ins.set_xlim(min(xs) - 0.15 * dx - 0.001, max(xs) + 0.15 * dx + 0.001)
+        ins.set_xlim(min(xs) - 0.22 * dx - 0.001, max(xs) + 0.22 * dx + 0.001)
         ins.set_ylim(min(ys) - 0.2 * dy - 0.4, max(ys) + 0.2 * dy + 0.4)
-        ins.set_xticks([])
-        ins.set_yticks([])                  # the main axes give the scale
+        ins.xaxis.set_major_locator(MaxNLocator(2))      # its own scale, two ticks per axis
+        ins.yaxis.set_major_locator(MaxNLocator(2, integer=True))
+        ins.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.3f}"[1:]))
+        ins.tick_params(labelsize=6.5, length=2, pad=1)
         ax.indicate_inset_zoom(ins, edgecolor="0.4", alpha=0.8)
     leg = grid.ravel()[-1]
     leg.axis("off")

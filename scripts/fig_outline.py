@@ -26,6 +26,7 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
+matplotlib.rcParams["pdf.fonttype"] = 42      # TrueType, not Type 3 (Dec 13b reviews)
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 

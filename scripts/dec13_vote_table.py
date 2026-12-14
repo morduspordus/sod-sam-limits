@@ -22,7 +22,7 @@ def main():
     d = json.loads(RES.read_text())
     rows = [
         ("Mask removed by the vote (\\%)", lambda b: pct(d[b]["vote"]["rem_5_mask"])),
-        ("Vote outside the mask ($10^{-7}$ of its area)", lambda b: f"{1e7 * d[b]['vote']['add_5_mask']:.1f}"),
+        ("Vote outside the mask ($10^{-7}$ of mask area)", lambda b: f"{1e7 * d[b]['vote']['add_5_mask']:.1f}"),
         ("Mask pixels at 254/255 (\\%)", lambda b: pct(d[b]["clip_share"])),
         ("\\emph{Wrong pixels within 5 px of the contour (\\%)}", None),
         ("\\quad boundary", lambda b: pct(d[b]["near_by_type"]["boundary"]["near5"])),

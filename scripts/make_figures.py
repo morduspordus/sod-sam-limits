@@ -5,8 +5,12 @@
   edges     SAM masks and their oriented boundaries (at least two masks agree), as in Sect. 4.3
   results   image | GT | SOD | graph cut | fusion head, for both SOD models
   failures  the same columns for images where both methods fail
-  teaser    image | GT | SOD map | SAM masks 1-3 | graph cut | fusion head, one image in two rows of four
+  teaser    image | GT | SOD map | SAM masks 1-3 | graph cut | fusion head, one image in two rows of seven
             (the paper: --sod-model selfreformer --pick teaser=sun_axksigdbtcbsdxqi)
+  results4  Fig. 4 of the paper: fixed (model, id) rows, model name and per-image F inside the tiles (the paper:
+            --pick results4=selfreformer:sun_aqswemlsawwznbze,selfreformer:ILSVRC2012_test_00005921,
+            samba:ILSVRC2012_test_00003446,samba:sun_bboufiwvrisivsto; Fig. 2: --pick samsal=ILSVRC2012_test_00029310,
+            ILSVRC2012_test_00070480,ILSVRC2012_test_00058639)
 
 Examples are chosen by the stated criteria among DUTS-TE images with a 4:3 landscape aspect ratio;
 --pick name=id1,id2,... overrides the choice.
@@ -27,11 +31,13 @@ from sodsam import data, metrics
 
 DS = "DUTS-TE"
 PROMPT = "sam_mask_zoom"
-H = 150                                  # tile height in pixels (tiles are 4:3, width 200)
-W = 200
-GAP = 6
-FONT_PX = 26                             # column titles; shrunk where a title is wider than its tile
+SCALE = 2                                # Dec 13 reviews: 2x tiles (about 440 ppi in print), lossless PDF
+H = 150 * SCALE                          # tile height in pixels (tiles are 4:3, width 200 * SCALE)
+W = 200 * SCALE
+GAP = 6 * SCALE
+FONT_PX = 26 * SCALE                     # column titles; shrunk where a title is wider than its tile
 FONT = ImageFont.truetype("arial.ttf", FONT_PX)
+TAG_PX = 22 * SCALE                      # labels drawn inside tiles (model name, per-image F)
 SCRATCH = Path(__file__).resolve().parents[1] / "results" / "figures"
 
 
@@ -84,10 +90,37 @@ def grid_labeled(rows, labels, path):
 
 
 def save(im, path):
+    """Lossless PDF: matplotlib embeds the pixels Flate-compressed (PIL's PDF writer uses JPEG for RGB)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
     path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(path, "PDF", resolution=200)
+    dpi = 100 * SCALE
+    fig = plt.figure(figsize=(im.width / dpi, im.height / dpi), dpi=dpi)
+    fig.figimage(np.asarray(im), xo=0, yo=0, origin="upper")
+    fig.savefig(path, dpi=dpi)
+    plt.close(fig)
     im.save(SCRATCH / (path.stem + ".png"))
     print("wrote", path)
+
+
+def tag(t, text, where):
+    """Draw text inside a tile: where='tl' black on a white box (model name), 'br' white on a black box (F)."""
+    im = Image.fromarray(t)
+    d = ImageDraw.Draw(im)
+    font = ImageFont.truetype("arial.ttf", TAG_PX)
+    x0, y0, x1, y1 = d.textbbox((0, 0), text, font=font)
+    pad = 3 * SCALE
+    w, h = x1 - x0 + 2 * pad, y1 - y0 + 2 * pad
+    x, y = (0, 0) if where == "tl" else (W - w, H - h)
+    fg, bg = ((0, 0, 0), (255, 255, 255)) if where == "tl" else ((255, 255, 255), (0, 0, 0))
+    d.rectangle([x, y, x + w, y + h], fill=bg)
+    d.text((x + pad - x0, y + pad - y0), text, fill=fg, font=font)
+    return np.asarray(im)
+
+
+def f3(v):
+    return f"{v:.3f}"[1:] if v < 1 else "1.000"
 
 
 def sam_masks(sod, id_):
@@ -246,6 +279,21 @@ def fig_results(out, pick, gc_name, failures=False, exclude=()):
          out / ("failures_v2.pdf" if failures else "results_v2.pdf"))
 
 
+def fig_results_rows(out, rows_spec, gc_name, name="results_v3.pdf"):
+    """Fig. 4 of the paper with fixed rows [(sod, id), ...]: the SOD model's name on the image and the per-image
+    F (fval, the maximum F over thresholds, as in Fig. 1) of each map in its lower right corner."""
+    names = {"selfreformer": "SelfReformer", "samba": "Samba"}
+    rows = []
+    for sod, i in rows_spec:
+        g = data.load_gt(DS, i)
+        s, gc, hd = outputs(sod, i, gc_name, f"{sod}_hz")
+        fs = [fval(m, g) for m in (s, gc, hd)]
+        print(sod, i, "F sod/vote/head", " ".join(f"{v:.4f}" for v in fs))
+        rows.append([tag(tile(data.load_image(DS, i)), names[sod], "tl"), tile(g, True)]
+                    + [tag(tile(m), "F " + f3(v), "br") for m, v in zip((s, gc, hd), fs)])
+    grid(rows, ["Image", "Ground truth", "SOD map", "Tuned vote", "Fusion head"], out / name)
+
+
 def fig_teaser(sod, out, i, gc_name):
     # two rows of seven (Dec 12 reviews): row 1 the image and `sod` (SelfReformer), row 2 the ground truth and the
     # strong Samba on the same image, each with its map, SAM's three masks (by confidence) and the two fusions
@@ -283,6 +331,8 @@ def main():
                         args.exclude)
     if "teaser" in args.figs:
         fig_teaser(args.sod_model, out, picks["teaser"][0], args.gc_name)
+    if "results4" in args.figs:     # --pick results4=selfreformer:id,selfreformer:id,samba:id,samba:id
+        fig_results_rows(out, [tuple(x.split(":", 1)) for x in picks["results4"]], args.gc_name)
 
 
 if __name__ == "__main__":

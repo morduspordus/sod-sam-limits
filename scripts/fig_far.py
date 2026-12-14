@@ -11,7 +11,9 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+matplotlib.rcParams["pdf.fonttype"] = 42      # TrueType, not Type 3 (Dec 13b reviews)
 import matplotlib.pyplot as plt
+from matplotlib.legend_handler import HandlerTuple
 from matplotlib.patches import Patch
 
 RES = Path(__file__).resolve().parents[1] / "results"
@@ -49,9 +51,12 @@ def main():
     ax.set_xlabel("loss $1 - F$ of the SOD mask at its $F^{\\max}_\\beta$ threshold", fontsize=11)
     ax.tick_params(axis="x", labelsize=10)
     handles = [Patch(color=c, alpha=0.35, label=lab) for lab, _, c in BANDS]
-    handles.append(Patch(color="0.3", label="recoverable by the band oracle"))
+    # Dec 13b reviews: the recovered part is the darker shade of each band's color, so its swatch shows all three
+    labels_ = [h.get_label() for h in handles] + ["darker: recoverable by the band oracle"]
+    handles.append(tuple(Patch(color=c, alpha=1.0) for _, _, c in BANDS))
     # the rows above DUT-OMRON end before .1, so the legend goes right of the middle at the top
-    ax.legend(handles=handles, fontsize=9.5, loc="upper left", bbox_to_anchor=(0.52, 1.0), frameon=False)
+    ax.legend(handles, labels_, fontsize=9.5, loc="upper left", bbox_to_anchor=(0.52, 1.0), frameon=False,
+              handler_map={tuple: HandlerTuple(ndivide=None, pad=0.0)})
     ax.grid(axis="x", alpha=0.25)
     fig.tight_layout()
     out = Path(args.out) if args.out else Path(args.paper) / "fig" / "far_bands.pdf"
