@@ -1,6 +1,6 @@
 """Dec 13c reviews (TPAMI W1): why SAM's frozen mean map minus the Samba map on right-object images differs between
 Table S-outline-sameobj (S53: thresholds chosen on the tuning images, subset = both masks IoU >= .90 at their tuned
-trimap-IoU thresholds) and Table S-dec-outline2 (S23: thresholds best on the benchmark, subset = all four maps of S23
+trimap-IoU thresholds) and Table S-dec-outline2 (S23: thresholds best on the benchmark, subset = all five maps of S23
 IoU >= .90 at their benchmark-best IoU thresholds). Each subset under each threshold protocol, from the review2
 records of results/review2/p_dec (the 11 stored levels contain the tuned thresholds of report_samba.json).
 
@@ -13,11 +13,15 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dec13_dec_outline import load_records
+
 R2 = Path(__file__).resolve().parents[1] / "results" / "review2"
 BENCH = ("DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS")
 T = (32, 64, 96, 128, 160, 192, 208, 221, 232, 243, 250)
-KEYS = ["sod", "sam_pmean"] + [f"dec_{d}_s{s}" for d in ("oof", "b4k") for s in range(3)]
-GROUPS = {"sod": ["sod"], "sam_pmean": ["sam_pmean"], "dec_oof": KEYS[2:5], "dec_b4k": KEYS[5:8]}
+KEYS = ["sod", "sam_pmean"] + [f"dec_{d}_s{s}" for d in ("oof", "b4k") for s in range(3)] + ["sam1"]
+# the right-object subset of Table S-dec-outline2: all five maps there (sam1, the frozen single mask, since Dec 13c)
+GROUPS = {"sod": ["sod"], "sam_pmean": ["sam_pmean"], "dec_oof": KEYS[2:5], "dec_b4k": KEYS[5:8], "sam1": ["sam1"]}
 MEAS = ("tiou5", "bf", "iou")
 
 
@@ -31,8 +35,7 @@ def main():
     tun = json.loads((R2 / "report_samba.json").read_text())["thr_tuned"]
     out = {}
     for ds in BENCH:
-        with open(R2 / "p_dec" / f"samba_{ds}.pkl", "rb") as fh:
-            recs = [r for r in pickle.load(fh)["records"] if not r["gt_empty"]]
+        recs = load_records(ds)
         A = {(k, t, m): np.array([r["bnd"][k][t][m] for r in recs]) for k in KEYS for t in T for m in MEAS}
         best = {(k, m): max(T, key=lambda t: A[(k, t, m)].mean()) for k in KEYS for m in MEAS}
         def score(g, m, thr):         # per image, the group's mean over its keys
@@ -79,7 +82,8 @@ def table(out, path):
          r"protocols of Tables~\ref{tab:suppl_outline_sameobj} and~\ref{tab:suppl_dec_outline2}. Subsets: all images, "
          r"the images where both maps have IoU $\geq .90$ with the ground truth at their thresholds of best trimap IoU "
          r"on the tuning images (Table~\ref{tab:suppl_outline_sameobj}), and the images where SAM's mean map, the Samba "
-         r"map, and both fine-tuned decoders have IoU $\geq .90$ at their thresholds of best IoU on the benchmark "
+         r"map, SAM's single-mask output, and both fine-tuned decoders have IoU $\geq .90$ at their thresholds of best "
+         r"IoU on the benchmark "
          r"(Table~\ref{tab:suppl_dec_outline2}). Thresholds of the measures: chosen per measure on the tuning images "
          r"(as in Table~\ref{m-tab:outline} of the paper) or on the benchmark itself. $^{*}$: the paired 95\% bootstrap "
          r"interval over images excludes zero.}",

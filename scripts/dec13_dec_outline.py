@@ -31,7 +31,27 @@ T = (32, 64, 96, 128, 160, 192, 208, 221, 232, 243, 250)
 MEAS = ("tiou5", "bf", "bf_p", "bf_r")
 MAPS = {"sam_pmean": ["sam_pmean"],
         "dec_oof": [f"dec_oof_s{s}" for s in range(3)],
-        "dec_b4k": [f"dec_b4k_s{s}" for s in range(3)]}
+        "dec_b4k": [f"dec_b4k_s{s}" for s in range(3)],
+        "sam1": ["sam1"]}             # Dec 13c: SAM's frozen single-mask output (the decoders' starting point)
+ORDER = ("sam_pmean", "sam1", "dec_oof", "dec_b4k")     # display order of the table
+PAIRS = (("oof_minus_b4k", "dec_oof", "dec_b4k"), ("b4k_minus_sam1", "dec_b4k", "sam1"),
+         ("oof_minus_sam1", "dec_oof", "sam1"))
+
+
+def load_records(ds):
+    """The p_dec records (Samba map, SAM's maps, decoders) with the frozen single-mask records of p_sam1 merged in
+    by image id (review2.py --extra sam1=samba_sam1frozen, the same scoring)."""
+    with open(R2 / "p_dec" / f"samba_{ds}.pkl", "rb") as fh:
+        recs = [r for r in pickle.load(fh)["records"] if not r["gt_empty"]]
+    with open(R2 / "p_sam1" / f"samba_{ds}.pkl", "rb") as fh:
+        extra = {r["id"]: r for r in pickle.load(fh)["records"] if not r["gt_empty"]}
+    assert set(extra) == {r["id"] for r in recs}, ds
+    for r in recs:
+        e = extra[r["id"]]["bnd"]
+        for t in T:     # the Samba map is scored identically in both runs
+            assert abs(e["sod"][t]["bf"] - r["bnd"]["sod"][t]["bf"]) < 1e-9, (ds, r["id"], t)
+        r["bnd"]["sam1"] = e["sam1"]
+    return recs
 
 
 def ci(d, rng, b=2000):
@@ -57,8 +77,7 @@ def at_best(recs, keys, meas, thr_from):
 def main():
     out = {}
     for ds in BENCH:
-        with open(R2 / "p_dec" / f"samba_{ds}.pkl", "rb") as fh:
-            recs = [r for r in pickle.load(fh)["records"] if not r["gt_empty"]]
+        recs = load_records(ds)
         rng = np.random.default_rng(0)
         o = {"n": len(recs)}
         # the common same-object subset
@@ -80,17 +99,16 @@ def main():
                 od["same"][meas] = ci(at_best(sel, keys, meas, recs) - at_best(sel, ["sod"], meas, recs), rng)
             o[name] = od
             f = lambda c: f"{c['mean']:+.4f}{'*' if c['ci'][0] > 0 or c['ci'][1] < 0 else ' '}"
-            if name == "dec_b4k":    # the two decoders against each other, paired
-                o["oof_minus_b4k"] = {
-                    part: {m: ci(at_best(sub, MAPS["dec_oof"], m, recs) - at_best(sub, MAPS["dec_b4k"], m, recs), rng)
-                           for m in ("tiou5", "bf")} for part, sub in (("best", recs), ("same", sel))}
-                p = o["oof_minus_b4k"]
-                print(f"{ds:9s} DUTS-TR minus MSRA-B4K decoder: best tIoU {f(p['best']['tiou5'])} BF {f(p['best']['bf'])}"
-                      f" | same tIoU {f(p['same']['tiou5'])} BF {f(p['same']['bf'])}", flush=True)
             print(f"{ds:9s} {name:9s}: best " + " ".join(f"{m} {f(od['best'][m])}" for m in MEAS)
                   + f" | sweep tIoU {od['sweep']['tiou5']}/11 BF {od['sweep']['bf']}/11"
                   + f" | same (n={len(sel)}) " + " ".join(f"{m} {f(od['same'][m])}" for m in MEAS)
                   + f" | thr {od['thr']['tiou5']} {od['thr']['bf']}", flush=True)
+        for pk, a, b in PAIRS:       # maps against each other, paired
+            o[pk] = {part: {m: ci(at_best(sub, MAPS[a], m, recs) - at_best(sub, MAPS[b], m, recs), rng)
+                            for m in ("tiou5", "bf")} for part, sub in (("best", recs), ("same", sel))}
+            p = o[pk]
+            print(f"{ds:9s} {pk}: best tIoU {f(p['best']['tiou5'])} BF {f(p['best']['bf'])}"
+                  f" | same tIoU {f(p['same']['tiou5'])} BF {f(p['same']['bf'])}", flush=True)
         out[ds] = o
     (R2 / "dec13_dec_outline.json").write_text(json.dumps(out, indent=1))
     print("wrote", R2 / "dec13_dec_outline.json")
@@ -105,42 +123,49 @@ def table(out, path):
             s = ".000"
         return s + ("$^{*}$" if x["ci"][0] > 0 or x["ci"][1] < 0 else "")
     names = {"sam_pmean": "Frozen SAM, mean probability map",
+             "sam1": "Frozen SAM, single-mask output",
              "dec_oof": "Decoder trained on DUTS-TR (out-of-fold maps)",
              "dec_b4k": "Decoder trained on MSRA-B4K (released maps)"}
     L = [r"\begin{table*}[t]",
          r"\caption{The outline of SAM-based maps beyond one threshold (Sect.~\ref{m-sec:outline} of the paper): each "
-         r"map minus the Samba map, and in the last rows the two decoders against each other. For a decoder, the per-image score is the mean of the scores of its three training "
+         r"map minus the Samba map, and in the last rows maps against each other. The frozen single-mask output is what the fine-tuned decoders start from (SAM's single-mask output, the paper's prompt). For a decoder, the per-image score is the mean of the scores of its three training "
          r"runs. ``Best threshold'': each map (each decoder run) binarized at the one threshold per benchmark, among the "
          r"11 levels below, that maximizes the mean measure on the benchmark itself (BF precision and recall at the BF "
          r"threshold), since the decoders have no maps on our tuning images. A free threshold helps a soft map, such as "
          r"SAM's, more than the nearly binary Samba map. ``Same object'': the same measures at the same thresholds, on "
-         r"the images where all four maps (the Samba map, SAM's mean map, and both decoders) have IoU $\geq .90$ with "
+         r"the images where all five maps (the Samba map, SAM's mean map and single-mask output, and both decoders) have IoU $\geq .90$ with "
          r"the ground truth, each map binarized for this test at its one threshold per benchmark of best mean IoU, one "
          r"common subset per benchmark (number of images in the header). ``Wins'': at how many of the 11 common "
          r"thresholds (32, 64, 96, 128, 160, 192, 208, 221, 232, 243, and 250 of 255, every decoder run at the same "
          r"threshold) the map is better on average, point estimates without intervals. $^{*}$: the paired 95\% "
          r"bootstrap interval over images excludes zero.}",
          r"\label{tab:suppl_dec_outline2}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2pt}",
+         r"\renewcommand{\arraystretch}{0.92}",
          r"\begin{tabular}{@{}llccccc@{}}", r"\toprule",
          r"Map & & " + " & ".join(BENCH) + r" \\",
          r" & same-object images & " + " & ".join(str(out[ds]["same_n"]) for ds in BENCH) + r" \\", r"\midrule"]
     rows = [("best thr., tIoU", lambda o: c(o["best"]["tiou5"])),
             ("best thr., BF", lambda o: c(o["best"]["bf"])),
             ("best thr., BF-P", lambda o: c(o["best"]["bf_p"])),
-            ("best thr., BF-R", lambda o: c(o["best"]["bf_r"])),
             ("same object, tIoU", lambda o: c(o["same"]["tiou5"])),
             ("same object, BF", lambda o: c(o["same"]["bf"])),
             ("wins of 11, tIoU / BF", lambda o: f"{o['sweep']['tiou5']} / {o['sweep']['bf']}")]
-    for i, name in enumerate(MAPS):
+    for i, name in enumerate(ORDER):
         for j, (lab, f) in enumerate(rows):
-            first = rf"\multirow{{7}}{{*}}{{\parbox{{2.6cm}}{{{names[name]}}}}}" if j == 0 else ""
+            first = rf"\multirow{{{len(rows)}}}{{*}}{{\parbox{{2.6cm}}{{{names[name]}}}}}" if j == 0 else ""
             L.append(f"{first} & {lab} & " + " & ".join(f(out[ds][name]) for ds in BENCH) + r" \\")
         L.append(r"\midrule")
     prow = [("best thr., tIoU", "best", "tiou5"), ("best thr., BF", "best", "bf"),
             ("same object, tIoU", "same", "tiou5"), ("same object, BF", "same", "bf")]
-    for j, (lab, part, m) in enumerate(prow):
-        first = (r"\multirow{4}{*}{\parbox{2.6cm}{DUTS-TR decoder minus MSRA-B4K decoder}}" if j == 0 else "")
-        L.append(f"{first} & {lab} & " + " & ".join(c(out[ds]["oof_minus_b4k"][part][m]) for ds in BENCH) + r" \\")
+    pname = {"oof_minus_b4k": "DUTS-TR decoder minus MSRA-B4K decoder",
+             "b4k_minus_sam1": "MSRA-B4K decoder minus frozen single mask",
+             "oof_minus_sam1": "DUTS-TR decoder minus frozen single mask"}
+    for i, (pk, _, _) in enumerate(PAIRS):
+        for j, (lab, part, m) in enumerate(prow):
+            first = (rf"\multirow{{4}}{{*}}{{\parbox{{2.6cm}}{{{pname[pk]}}}}}" if j == 0 else "")
+            L.append(f"{first} & {lab} & " + " & ".join(c(out[ds][pk][part][m]) for ds in BENCH) + r" \\")
+        if i < len(PAIRS) - 1:
+            L.append(r"\midrule")
     L += [r"\botrule", r"\end{tabular}", r"\end{table*}", ""]
     path.write_text("\n".join(L), encoding="utf-8", newline="\n")
     print("wrote", path)
