@@ -1,4 +1,4 @@
-"""LaTeX tables of the Dec 8 analyses (outline at fair thresholds, two-lab agreement, error far from the contour
+"""LaTeX tables of the Dec 8 analyses (outline at comparable thresholds, two-lab agreement, error far from the contour
 with the oracle's recovery), written to <paper>/tables/.
 
   python -I scripts/review2_tables.py --paper ../../../Papers/VisualComputer2026
@@ -44,7 +44,7 @@ def outline(paper):
     rep = {m: json.loads((RES / "review2" / f"report_{m}.json").read_text()) for m in NAMES}
     ci = json.loads((RES / "review2" / "outline_ci.json").read_text())       # scripts/outline_ci.py
     lines = [r"\begin{table*}[t]",
-             r"\caption{The outline at fair thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it), at one half, and at the threshold that maximizes each measure on the tuning images. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold. The last row of each block is the paired difference between SAM's mean probability map and the SOD map, both at their tuned thresholds. $^{*}$ marks a 95\% bootstrap interval over images that excludes zero (the intervals are in Table~\ref{tab:suppl_outline_ci}).}",
+             r"\caption{The outline at comparable thresholds: trimap IoU within 5 pixels of the ground-truth contour (tIoU) and boundary F-measure with a 3-pixel tolerance (BF). The SOD map is binarized at its exact $\Fmax$ threshold (as $\Fmax$ scores it), at one half, and at the threshold that maximizes each measure on the tuning images. SAM is its most confident mask for the SOD map prompt (SAM's own threshold), the probability map of that mask, and the mean of its three probability maps, the last two binarized at the threshold that maximizes each measure on the tuning images. The fusion head is binarized the same way. The best value in each column and block is in bold. The last row of each block is the paired difference between SAM's mean probability map and the SOD map, both at their tuned thresholds. $^{*}$ marks a 95\% bootstrap interval over images that excludes zero (the intervals are in Table~\ref{tab:suppl_outline_ci}).}",
              r"\label{tab:outline}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2.5pt}",
              r"\begin{tabular}{@{}ll" + "cc" * len(BENCH) + "@{}}", r"\toprule",
              " & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{SHORT[d]}}}" for d in BENCH) + r" \\",
