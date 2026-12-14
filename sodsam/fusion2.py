@@ -20,6 +20,8 @@ A model is (unary, pairwise, output):
                  u(1) = d - a * L(s) - a2 * L(s2) - 3 b (1 + g |s - s2|) (n / k - 1/2): SAM's weight
                  grows where the SOD models disagree, SAM as the referee (5 params)
     duo_plain    the same without the disagreement term (4 params; the plain ensemble)
+    sod          u(1) = d - a * L(s): the SOD map alone, no SAM input (2 params; the SAM-free control of the
+                 +color test, with pairwise potts)
     logodds      u(1) = d - a * lo, lo = learned per-pixel log-odds log P(GT = 1 | features) of
                  unary_learn.py (table or gbt model, loaded as x["lo"] from output/<sod>/<ds>/lo_<model>/)
                  (2 params)
@@ -40,6 +42,11 @@ A model is (unary, pairwise, output):
                  the best mask U, if its score is > 0, adds -e * (2 [p in U] - 1) (nothing otherwise):
                  a vote for one whole SAM region instead of per-pixel counts (3 params e, tau_s, beta_s;
                  e = 0 is the base model; needs the SAM scores)
+    +color       - g_c * llr, llr = log p(I | fg) - log p(I | bg) of two per-image RGB Gaussian mixtures
+                 (colormodel.py, as in GrabCut) fitted to the SOD mask (fg) and its complement (bg) (1 param;
+                 Dec 14 test)
+    +colagree    the same with the mixtures fitted where SOD and SAM agree: fg = SOD mask and majority of the
+                 SAM masks, bg = neither (1 param g_c; needs the SAM masks)
   pairwise   none | potts (sigma, lam) | paper (sigma, lam, c_neg; see fusion.py)
              | feat (sigma_f, lam, c_neg: SAM feature distances instead of color, needs x["feat"])
              | both (sigma, sigma_f, lam, c_neg: the product of the color and feature Gaussians)
@@ -61,6 +68,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import distance_transform_edt, label
 
+from . import colormodel
 from .fusion import clamp_band, color_sqdiff, minimize, pair_weights, pairwise_tables
 
 PAIRWISE_RANGES = {"potts": {"sigma": (1, 50), "lam": (0, 50)},
@@ -87,6 +95,7 @@ UNARY_RANGES = {
     "duo": {**LIN, "a2": (0, 100), "g": (0, 10)},
     "duo_plain": {**LIN, "a2": (0, 100)},
     "logodds": {"a": (0, 300), "d": (-300, 300)},
+    "sod": {"a": (0, 100), "d": (-200, 200)},
 }
 # the lower bound of the first parameter of each modifier switches it off (exact base model)
 MODIFIER_RANGES = {
@@ -94,6 +103,8 @@ MODIFIER_RANGES = {
     "band": {"kappa": (0, 500), "a_far": (0, 100), "d_far": (-300, 300)},
     "thin": {"g_b": (0, 1), "g_p": (0, 1), "r_t": (1, 6)},
     "sel": {"e": (0, 300), "tau_s": (0, 1), "beta_s": (-1, 1)},
+    "color": {"g_c": (0, 50)},
+    "colagree": {"g_c": (0, 50)},
 }
 NEEDS_THREE = ("table", "bins4", "table_lin")
 
@@ -222,6 +233,8 @@ def _base_unary(unary, th, x):
         U = tree_select(x["tree"], th["tau"], (th["beta1"], th["beta2"], th["beta3"]))
         g = np.array([[th["g00"], th["g01"]], [th["g10"], th["g11"]]])
         return g[x["sod_mask"].astype(np.int64), U.astype(np.int64)] - th["a"] * x["L"]
+    if unary == "sod":
+        return th["d"] - th["a"] * x["L"]
     if unary == "logodds":
         if "lo" not in x:
             raise ValueError("unary logodds needs the learned log-odds map (lo)")
@@ -239,8 +252,24 @@ def _base_unary(unary, th, x):
     return th["d"] - th["a"] * x["L"] - 3 * b * (x[n] / x["k"] - 0.5)
 
 
+def color_llr(x, source):
+    """+color / +colagree log-likelihood ratio of a prepared image, cached in x per source."""
+    cache = x.setdefault("color", {})
+    if source not in cache:
+        sm = x["sod_mask"]
+        if source == "color":
+            fg, bg = sm, ~sm
+        else:
+            major = 2 * x["n"] >= x["k"]            # majority of the SAM masks, as in prepare
+            fg, bg = sm & major, ~sm & ~major
+        cache[source] = colormodel.color_llr(x["img"], fg, bg)
+    return cache[source]
+
+
 def unary1(unary, th, x):
     base, *mods = unary.split("+")
+    if "color" in mods and "colagree" in mods:
+        raise ValueError("+color and +colagree share g_c; use one")
     u = _base_unary(base, th, x)
     for m in mods:
         if m == "veto":
@@ -264,6 +293,9 @@ def unary1(unary, th, x):
                 U = sel_region(x["sel"], th["tau_s"], th["beta_s"])
                 if U is not None:
                     u = u - th["e"] * (2.0 * U - 1.0)
+        elif m in ("color", "colagree"):
+            if th["g_c"] > 0:
+                u = u - th["g_c"] * color_llr(x, m)
         else:
             raise ValueError(f"unknown modifier {m}")
     return u
