@@ -110,12 +110,16 @@ def table(out, path):
     L = [r"\begin{table*}[t]",
          r"\caption{The outline of SAM-based maps beyond one threshold (Sect.~\ref{m-sec:outline} of the paper): each "
          r"map minus the Samba map, and in the last rows the two decoders against each other. For a decoder, the per-image score is the mean of the scores of its three training "
-         r"runs. ``Best threshold'': each map at the threshold that maximizes the measure on the benchmark itself (BF "
-         r"precision and recall at the BF threshold), since the decoders have no maps on our tuning images. This favors "
-         r"every map alike. ``Same object'': the same measures on the images where all four maps (the Samba map, SAM's "
-         r"mean map, and both decoders) have IoU $\geq .90$ with the ground truth, each at its threshold of best IoU, one "
-         r"common subset per benchmark (number of images in the header). ``Wins'': at how many of 11 common thresholds "
-         r"the map is better on average. $^{*}$: the paired 95\% bootstrap interval over images excludes zero.}",
+         r"runs. ``Best threshold'': each map (each decoder run) binarized at the one threshold per benchmark, among the "
+         r"11 levels below, that maximizes the mean measure on the benchmark itself (BF precision and recall at the BF "
+         r"threshold), since the decoders have no maps on our tuning images. A free threshold helps a soft map, such as "
+         r"SAM's, more than the nearly binary Samba map. ``Same object'': the same measures at the same thresholds, on "
+         r"the images where all four maps (the Samba map, SAM's mean map, and both decoders) have IoU $\geq .90$ with "
+         r"the ground truth, each map binarized for this test at its one threshold per benchmark of best mean IoU, one "
+         r"common subset per benchmark (number of images in the header). ``Wins'': at how many of the 11 common "
+         r"thresholds (32, 64, 96, 128, 160, 192, 208, 221, 232, 243, and 250 of 255, every decoder run at the same "
+         r"threshold) the map is better on average, point estimates without intervals. $^{*}$: the paired 95\% "
+         r"bootstrap interval over images excludes zero.}",
          r"\label{tab:suppl_dec_outline2}", r"\centering", r"\footnotesize", r"\setlength{\tabcolsep}{2pt}",
          r"\begin{tabular}{@{}llccccc@{}}", r"\toprule",
          r"Map & & " + " & ".join(BENCH) + r" \\",

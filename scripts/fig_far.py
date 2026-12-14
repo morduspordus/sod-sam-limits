@@ -52,11 +52,16 @@ def main():
     ax.tick_params(axis="x", labelsize=10)
     handles = [Patch(color=c, alpha=0.35, label=lab) for lab, _, c in BANDS]
     # Dec 13b reviews: the recovered part is the darker shade of each band's color, so its swatch shows all three
-    labels_ = [h.get_label() for h in handles] + ["darker: recoverable by the band oracle"]
+    labels_ = [h.get_label() for h in handles] + ["darker: band oracle recovers"]
     handles.append(tuple(Patch(color=c, alpha=1.0) for _, _, c in BANDS))
-    # the rows above DUT-OMRON end before .1, so the legend goes right of the middle at the top
-    ax.legend(handles, labels_, fontsize=9.5, loc="upper left", bbox_to_anchor=(0.52, 1.0), frameon=False,
+    # the rows above DUT-OMRON end before .1, so the legend goes in the upper right, inside the axes (Dec 13c)
+    ax.legend(handles, labels_, fontsize=9.5, loc="upper right", frameon=False,
               handler_map={tuple: HandlerTuple(ndivide=None, pad=0.0)})
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_visible(True)
+        ax.spines[side].set_color("0.3")
     ax.grid(axis="x", alpha=0.25)
     fig.tight_layout()
     out = Path(args.out) if args.out else Path(args.paper) / "fig" / "far_bands.pdf"

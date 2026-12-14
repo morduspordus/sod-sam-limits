@@ -50,7 +50,7 @@ def dots(out):
             m = [d[b][f"{meas}@{t}"]["diff"] for t in tols]
             lo = [d[b][f"{meas}@{t}"]["ci"][0] for t in tols]
             hi = [d[b][f"{meas}@{t}"]["ci"][1] for t in tols]
-            ax.errorbar(xs, m, yerr=[np.subtract(m, lo), np.subtract(hi, m)], fmt=marks[j], ms=4.5, lw=1, capsize=0,
+            ax.errorbar(xs, m, yerr=[np.subtract(m, lo), np.subtract(hi, m)], fmt=marks[j], ms=4.5, lw=1, elinewidth=1.4, capsize=2, capthick=1.0,
                         color=plt.cm.tab10(j), label=b)
         ax.axhline(0, color="0.5", lw=0.8)
         ax.set_xticks(range(len(tols)))
