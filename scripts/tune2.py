@@ -175,6 +175,8 @@ def main():
     ap.add_argument("--sod-model2", default=None, help="second SOD model for the duo unaries")
     ap.add_argument("--lo-model", default=None, choices=["table", "gbt"],
                     help="learned log-odds maps of learn_unary.py for --unary logodds")
+    ap.add_argument("--resample", type=int, default=None,
+                    help="tune on a with-replacement resample of the tuning images (seed 1000 + this)")
     ap.add_argument("--shard", action="store_true", help="shard the images over the workers")
     ap.add_argument("--mem-budget", type=float, default=100.0,
                     help="GB; above this estimate the images are sharded automatically")
@@ -198,6 +200,11 @@ def main():
         tune_ids, test_ids, all_keys = ([k for k in ks if k in in_bin] for ks in (tune_ids, test_ids, all_keys))
         if not tune_ids or not test_ids:
             sys.exit(f"bin {args.bin} of {args.bin_file} has no tuning or no held-out images")
+    if args.resample is not None:
+        # Dec 15 (CVIU reviews): tuning variance. The tuning images are drawn with replacement (same size); a key drawn
+        # m times enters every mean F curve m times (both _fmax and the sharded workers keep duplicates).
+        rs = np.random.default_rng(1000 + args.resample)
+        tune_ids = [tune_ids[j] for j in rs.integers(0, len(tune_ids), len(tune_ids))]
     model = (args.unary, args.pairwise, args.output)
     if args.pairwise in pipeline.FEAT_PAIRWISE:
         # checked here: an exception in a Pool initializer only makes the pool respawn workers
@@ -268,6 +275,7 @@ def main():
     name += (f"_lo{args.lo_model}" if args.lo_model else "") + ("_band" if args.band else "")
     name += (f"_bin{args.bin}" if args.bin_file else "") + (f"_lim{args.limit}" if args.limit else "")
     name += f"_seed{args.seed}" if args.seed else ""     # seed 0 keeps the paper's file names
+    name += f"_rs{args.resample}" if args.resample is not None else ""
     name += f"_beta{metrics.BETA2:g}" if metrics.BETA2 != 0.3 else ""   # SODSAM_BETA2 runs never overwrite the paper's
     out = {"model": model, "prompt": args.prompt, "neg_prompt": args.neg_prompt,
            "sod_model2": args.sod_model2, "lo_model": args.lo_model, "band": args.band, "params": th,
