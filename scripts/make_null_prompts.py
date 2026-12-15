@@ -9,6 +9,7 @@ tune2.py and fuse_eval.py run on them unchanged with --prompt <name>.
              each binarized at half its maximum as the paper binarizes the SOD map; probability = the map.
   null_ens   the maps of three other SOD models (MDSAM, VSCode-S, VST++-B: output/<m>/<ds>/sod), binarized
              at half their maximum; probability = the map.
+  null_ens2  as null_ens with SelfReformer in place of MDSAM (which is built on SAM): no SAM anywhere.
 Scores are fixed (1, .99, .98), so "SAM's most confident mask" is the first variant.
 
   python -I scripts/make_null_prompts.py --sod-model samba --kind perm tta ens --datasets MSOD MSRA-B1K ...
@@ -27,7 +28,9 @@ import numpy as np
 from sodsam import data
 
 SOURCES = {"tta": lambda sod: [f"{sod}_tta_{v}" for v in ("flip", "s384", "s512")],
-           "ens": lambda sod: ["mdsam", "vscode", "vstpp"]}
+           "ens": lambda sod: ["mdsam", "vscode", "vstpp"],
+           # Dec 14 (CVIU review M3): MDSAM is built on SAM, so a control without any SAM: SelfReformer in its place
+           "ens2": lambda sod: ["selfreformer", "vscode", "vstpp"]}
 FIXED_SCORES = [1.0, 0.99, 0.98]
 
 
@@ -67,7 +70,7 @@ def _maps(id_, models, ds, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sod-model", required=True)
-    ap.add_argument("--kind", nargs="+", required=True, choices=("perm", "tta", "ens"))
+    ap.add_argument("--kind", nargs="+", required=True, choices=("perm", "tta", "ens", "ens2"))
     ap.add_argument("--datasets", nargs="+", required=True)
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
