@@ -14,6 +14,16 @@ Round-5 reviews: --lora-rank R also adapts the image encoder, with low-rank adap
 on the qkv projection of every Hiera attention block, trained with --lora-lr; the encoder then runs with
 gradients (set_image_grad, the body of SAM2ImagePredictor.set_image without its no_grad).
 --train-dataset DUTS-TR with --sod-model samba_oof trains on the out-of-fold Samba maps of DUTS-TR.
+
+Dec 17 review (is the LoRA run's gain due to SAM's pretraining?): --init imagenet_hiera builds the same SAM 2.1 model
+without SAM's checkpoint: the Hiera-L trunk is loaded from the ImageNet Hiera-L (sodsam/imagenet_hiera.py), the FPN
+neck, prompt encoder and mask decoder keep SAM 2's default (random) initialization. Trained: the same LoRA and the
+mask decoder, plus the parts on the prompt's path that are no longer pretrained (neck, the prompt encoder's
+mask-embedding branch, no_mem_embed), at the decoder's learning rate. The saved state then also holds the neck, the
+whole prompt encoder (with its random Fourier position matrix) and no_mem_embed, so --eval-only rebuilds the model.
+--no-dyn-fallback switches off SAM 2's dynamic fallback of the single-mask output (in eval mode, an unstable output
+token 0 is replaced by the multimask token, 1-3, of highest predicted IoU): these tokens and the IoU head get no
+training signal, so for a decoder without SAM's pretraining they are untrained.
 """
 import argparse
 import copy
@@ -175,10 +185,26 @@ def main():
                     help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
     ap.add_argument("--eval-only", action="store_true",
                     help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
+    ap.add_argument("--init", choices=["sam", "imagenet_hiera"], default="sam",
+                    help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L, the rest random (Dec 17)")
+    ap.add_argument("--hiera-weights", default=None, help="ImageNet Hiera-L safetensors (default in imagenet_hiera)")
+    ap.add_argument("--hiera-pos", default=None,
+                    help="calibrated position tensors of scripts/nonsam_pos_calib.py (else the least-squares fit)")
+    ap.add_argument("--no-dyn-fallback", action="store_true",
+                    help="always use the single-mask token 0 (no fallback to the multimask tokens in eval mode)")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
-    runner = SamRunner()
+    if args.init == "sam":
+        runner = SamRunner()
+    else:
+        from sodsam.imagenet_hiera import DEFAULT_WEIGHTS, load_imagenet_hiera
+        assert args.lora_rank > 0 and args.no_dyn_fallback, "imagenet_hiera is the LoRA control: --lora-rank, --no-dyn-fallback"
+        runner = SamRunner(checkpoint=None)
+        rep = load_imagenet_hiera(runner.predictor.model.image_encoder.trunk, args.hiera_weights or DEFAULT_WEIGHTS,
+                                  pos_path=args.hiera_pos)
+        print("ImageNet Hiera trunk: " + json.dumps({k: v for k, v in rep.items() if k != "source_unused"})
+              + f" unused source tensors {rep['source_unused']}", flush=True)
     model = runner.predictor.model
     model.eval()
     for p in model.parameters():
@@ -186,21 +212,39 @@ def main():
     dec = model.sam_mask_decoder
     for p in dec.parameters():
         p.requires_grad_(True)
+    if args.no_dyn_fallback:
+        dec.dynamic_multimask_via_stability = False
+    print(f"init {args.init}, dynamic multimask fallback {dec.dynamic_multimask_via_stability}", flush=True)
     lora = add_lora(model, args.lora_rank, args.lora_alpha) if args.lora_rank else []
-    n_par = sum(p.numel() for p in dec.parameters()) + sum(p.numel() for p in lora)
+    extra_mods, extra_par = {}, []
+    if args.init == "imagenet_hiera":     # not pretrained any more and on the prompt's path: trained too
+        pe = model.sam_prompt_encoder
+        extra_mods = {"neck": model.image_encoder.neck, "prompt_enc": pe,
+                      "no_mem": torch.nn.ParameterList([model.no_mem_embed])}
+        extra_par = (list(model.image_encoder.neck.parameters()) + list(pe.mask_downscaling.parameters())
+                     + [model.no_mem_embed])
+        for p in extra_par:
+            p.requires_grad_(True)
+        print("trainable parameters: " + json.dumps({
+            "mask_decoder": sum(p.numel() for p in dec.parameters()), "lora": sum(p.numel() for p in lora),
+            "neck": sum(p.numel() for p in model.image_encoder.neck.parameters()),
+            "mask_prompt_branch": sum(p.numel() for p in pe.mask_downscaling.parameters()),
+            "no_mem_embed": model.no_mem_embed.numel()}), flush=True)
+    n_par = sum(p.numel() for p in dec.parameters()) + sum(p.numel() for p in lora) + sum(p.numel() for p in extra_par)
     ids = data.list_ids(args.train_dataset)[: args.limit or None]
     if args.subset:                                     # fixed random subset, independent of the training seed
         srng = np.random.RandomState(args.subset_seed)
         ids = [ids[j] for j in sorted(srng.choice(len(ids), size=args.subset, replace=False))]
         print(f"training subset: {len(ids)} images of {args.train_dataset} (subset seed {args.subset_seed})")
     steps = args.epochs * (len(ids) // args.accum)
-    groups = [{"params": list(dec.parameters()), "lr": args.lr}] + ([{"params": lora, "lr": args.lora_lr}] if lora else [])
+    groups = [{"params": list(dec.parameters()) + extra_par, "lr": args.lr}] + (
+        [{"params": lora, "lr": args.lora_lr}] if lora else [])
     opt = torch.optim.AdamW(groups, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[g["lr"] for g in groups], total_steps=max(steps, 1),
                                                 pct_start=0.1)
     out = Path(__file__).resolve().parents[1] / "results" / "samft"
     out.mkdir(parents=True, exist_ok=True)
-    trained = {"dec": dec, **({"lora": torch.nn.ParameterList(lora)} if lora else {})}
+    trained = {"dec": dec, **({"lora": torch.nn.ParameterList(lora)} if lora else {}), **extra_mods}
     snapshot = lambda: {k: copy.deepcopy(m.state_dict()) for k, m in trained.items()}
     if args.eval_only:
         best_state = torch.load(out / f"{args.tag}.pt", map_location="cpu")
