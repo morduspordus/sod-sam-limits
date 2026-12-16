@@ -2,7 +2,7 @@
 #SBATCH -J sod_ep16eval
 #SBATCH -p ALL --qos=normal --nice=100
 #SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208,watgpu608,watgpu802,watgpu808,watgpu1008,watgpu208
-#SBATCH -c 32 --mem=120G -t 1:59:00
+#SBATCH -c 32 --mem=40G -t 1:59:00
 #SBATCH -o /u801/oveksler/sodsam/dec16_epeval_%j.log
 # Dec 16 (reviewer M6): as half_eval.sbatch for one Samba checkpoint ($MODEL): F^max of the map and of the vote, the
 # gain and its paired bootstrap (bootstrap_ci.py protocol) on the five benchmarks, next to the released Samba and
