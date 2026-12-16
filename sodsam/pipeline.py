@@ -20,13 +20,28 @@ def load_scores(sod_model, dataset, prompt):
     return out
 
 
+def load_sod_float(root, dataset, id_, shape):
+    """Dec 17: the unquantized SOD map of root/<dataset>/<id>.npz (key "m": the float map in 0..255 that the SOD model's
+    test code rounds to its PNG; scripts/samba_float_pred.py) as float64 in [0, 1], resized to shape (bilinear, as
+    sod_models.Precomputed resizes an imported PNG) when its size differs."""
+    import cv2
+    from pathlib import Path
+    with np.load(Path(root) / dataset / f"{id_}.npz") as f:
+        m = f["m"].astype(np.float32)
+    if m.shape != tuple(shape):
+        m = cv2.resize(m, (shape[1], shape[0]), interpolation=cv2.INTER_LINEAR)
+    return np.clip(m.astype(np.float64) / 255.0, 0.0, 1.0)
+
+
 def load_inputs(sod_model, dataset, prompt, id_, scores=None, neg_prompt=None, sod_model2=None,
-                lo_model=None):
+                lo_model=None, sod_float=None, float_eps=1e-6):
     """Image, SOD map, SAM masks/probabilities (3 per prompt; "p1+p2" concatenates prompts), GT.
     neg_prompt: masks of a complement prompt (e.g. mask_inv), returned as "sam_neg" (fusion2 +veto).
     sod_model2: a second SOD model; its map is returned as "sod2" and its masks of the same prompt(s)
     are appended to "sam" (fusion2 duo).
-    lo_model: table | gbt loads the learned log-odds map (scripts/learn_unary.py) as "lo" (fusion2 logodds)."""
+    lo_model: table | gbt loads the learned log-odds map (scripts/learn_unary.py) as "lo" (fusion2 logodds).
+    sod_float: Dec 17, a root of unquantized maps (load_sod_float); returned as "sod_float" with "float_eps", and
+    fusion2.prepare then takes the vote's logit from it (clipped at float_eps). None (default): the paper's inputs."""
     img = data.load_image(dataset, id_)
     sod = data.read_png(data.run_dir(sod_model, dataset, "sod") / f"{id_}.png")
     sam, probs = [], []
@@ -46,7 +61,9 @@ def load_inputs(sod_model, dataset, prompt, id_, scores=None, neg_prompt=None, s
     return {"img": img, "sod": sod, "sam": sam, "probs": probs, "sam_neg": sam_neg, "sod2": sod2,
             "scores": None if scores is None else scores[id_],
             "lo": load_lo(sod_model, dataset, lo_model, id_) if lo_model else None, "lo_model": lo_model,
-            "gt": data.load_gt(dataset, id_), "ds": dataset, "id": id_, "sod_model": sod_model}
+            "gt": data.load_gt(dataset, id_), "ds": dataset, "id": id_, "sod_model": sod_model,
+            "sod_float": load_sod_float(sod_float, dataset, id_, sod.shape) if sod_float else None,
+            "float_eps": float_eps}
 
 
 def feat_dir(dataset):

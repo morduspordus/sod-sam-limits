@@ -139,6 +139,15 @@ def _logit(s):
     return np.log(s / (1 - s))
 
 
+def float_logit(sf, eps):
+    """Dec 17 (CVIU review, 8-bit saturation): the vote's L of an unquantized SOD map sf (float, [0, 1]), max-normalized
+    as prepare normalizes the 8-bit map, clipped to [eps, 1 - eps] instead of [1/255, 254/255]."""
+    s = np.asarray(sf, dtype=np.float64)
+    s = s / (s.max() + 1e-13)
+    s = np.clip(s, eps, 1 - eps)
+    return np.log(s / (1 - s))
+
+
 def _level_tree(n3, s):
     """Containment tree of the 8-connected components of the level sets {n3 >= j}, j = 1..3.
     Per level: label map (0 = outside) and arrays area, sum_s, parent (index at the level above)."""
@@ -193,6 +202,10 @@ def prepare(inp):
            "bin": np.minimum((s * 255).astype(np.int64) // 64, 3),
            "iou": np.logical_and(sod_mask, major).sum() / union if union else 1.0,
            "gt": inp["gt"], "img": inp["img"], "tree": _level_tree(n3, s)}
+    if inp.get("sod_float") is not None:
+        # Dec 17: only the vote's logit L reads the unquantized map; every other quantity (s, the SOD mask, SAM's masks,
+        # which were prompted with the 8-bit map) stays 8-bit. Off (sod_float None) is exactly the paper's prepare.
+        out["L"] = float_logit(inp["sod_float"], inp["float_eps"])
     if inp.get("scores") is not None and len(inp["scores"]) == k:
         c = np.asarray(inp["scores"], dtype=np.float64)
         out["n_conf"] = k * np.tensordot(c, m, axes=1) / max(c.sum(), 1e-6)   # weighted count in [0, k]

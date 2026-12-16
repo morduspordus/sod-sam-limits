@@ -19,6 +19,8 @@ to confidence bin k; the file name carries "_bin<k>" and args records bin_file /
 --unary logodds --lo-model table | gbt loads the learned log-odds maps of output/<sod>/<ds>/lo_<model>/
 (scripts/learn_unary.py; missing files are an error); the file name carries "_lo<model>" and the result
 json "lo_model".
+--sod-float ROOT (Dec 17) takes the vote's logit from the unquantized maps ROOT/<ds>/<id>.npz (pipeline.load_sod_float),
+clipped at --float-eps instead of 1/255; SAM's masks and all else stay 8-bit; the file name carries "_float<eps>".
 --limit N uses only the first N ids of every dataset (smoke tests; the file name carries "_lim<N>").
 
 Memory: every prepared image takes ~12 MB. By default each worker holds all images and evaluates
@@ -57,7 +59,7 @@ MB_PER_IMAGE = 12
 
 
 def _init(sod_model, datasets, prompt, model, neg_prompt=None, sod_model2=None, keys=None, band=False,
-          lo_model=None):
+          lo_model=None, sod_float=None, float_eps=1e-6):
     """Prepared images of the datasets (only those in keys, if given) into the global X; the feature
     distances are loaded for a feat / both pairwise, the log-odds maps of lo_model for a logodds unary."""
     global X, MODEL, BAND
@@ -67,7 +69,8 @@ def _init(sod_model, datasets, prompt, model, neg_prompt=None, sod_model2=None, 
         scores = None if sod_model2 else pipeline.load_scores(sod_model, ds, prompt)
         for i in data.list_ids(ds):
             if keys is None or (ds, i) in keys:
-                inp = pipeline.load_inputs(sod_model, ds, prompt, i, scores, neg_prompt, sod_model2, lo_model)
+                inp = pipeline.load_inputs(sod_model, ds, prompt, i, scores, neg_prompt, sod_model2, lo_model,
+                                           sod_float, float_eps)
                 if model[1] in pipeline.FEAT_PAIRWISE:
                     inp["feat"] = pipeline.load_feat(ds, i)
                 X[ds, i] = prepare(inp)
@@ -177,6 +180,9 @@ def main():
                     help="learned log-odds maps of learn_unary.py for --unary logodds")
     ap.add_argument("--resample", type=int, default=None,
                     help="tune on a with-replacement resample of the tuning images (seed 1000 + this)")
+    ap.add_argument("--sod-float", default=None,
+                    help="Dec 17: root of unquantized SOD maps (<root>/<dataset>/<id>.npz); the vote's logit reads them")
+    ap.add_argument("--float-eps", type=float, default=1e-6, help="clip of the float map's logit (with --sod-float)")
     ap.add_argument("--shard", action="store_true", help="shard the images over the workers")
     ap.add_argument("--mem-budget", type=float, default=100.0,
                     help="GB; above this estimate the images are sharded automatically")
@@ -229,7 +235,8 @@ def main():
         init_v.append(np.clip([init.get(k, ranges[k][0]) for k in keys], lo0, hi0))
     init_args = dict(sod_model=args.sod_model, datasets=args.datasets, prompt=args.prompt, model=model,
                      neg_prompt=args.neg_prompt, sod_model2=args.sod_model2, band=args.band,
-                     lo_model=args.lo_model, keys=set(all_keys) if args.bin_file or args.limit else None)
+                     lo_model=args.lo_model, keys=set(all_keys) if args.bin_file or args.limit else None,
+                     sod_float=args.sod_float, float_eps=args.float_eps)
     est_gb = len(all_keys) * MB_PER_IMAGE * args.workers / 1000
     shard = args.shard or est_gb > args.mem_budget
     print(f"{len(all_keys)} images, {args.workers} workers: "
@@ -277,8 +284,10 @@ def main():
     name += f"_seed{args.seed}" if args.seed else ""     # seed 0 keeps the paper's file names
     name += f"_rs{args.resample}" if args.resample is not None else ""
     name += f"_beta{metrics.BETA2:g}" if metrics.BETA2 != 0.3 else ""   # SODSAM_BETA2 runs never overwrite the paper's
+    name += f"_float{args.float_eps:g}" if args.sod_float else ""        # Dec 17: vote logit of the unquantized map
     out = {"model": model, "prompt": args.prompt, "neg_prompt": args.neg_prompt,
            "sod_model2": args.sod_model2, "lo_model": args.lo_model, "band": args.band, "params": th,
+           **({"sod_float": args.sod_float, "float_eps": args.float_eps} if args.sod_float else {}),
            "tune": tune_m, "test": test_m,
            "test_per_dataset": test_per_ds, "args": vars(args), "seconds": time.time() - t0}
     RESULTS.mkdir(parents=True, exist_ok=True)
