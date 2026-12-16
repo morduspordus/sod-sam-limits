@@ -65,6 +65,24 @@ def load_embed(dataset, id_, flip=False):
     return np.load(p).astype(np.float32)
 
 
+_LIVE_SAM = None
+
+
+def live_embed(dataset, id_):
+    """Dec 16: the cached embedding if it exists, else computed now exactly as sam_embed.py computes and stores it
+    (same SamRunner, float16 rounding), so the test sets need no 36 GB cache. Main process only (predict_maps)."""
+    p = data.OUT_ROOT / "sam_embed" / dataset / f"{id_}.npy"
+    if p.exists():
+        return np.load(p).astype(np.float32)
+    global _LIVE_SAM
+    if _LIVE_SAM is None:
+        from sam_embed import embedding                 # scripts/sam_embed.py (sys.path[0] is scripts/)
+        from sodsam.sam_prompting import SamRunner
+        sam = SamRunner()
+        _LIVE_SAM = lambda img: embedding(sam, img)
+    return _LIVE_SAM(data.load_image(dataset, id_)).astype(np.float32)
+
+
 class SodSamSet(Dataset):
     def __init__(self, sod_model, dataset, size, train, chans, prompt="mask_soft", embed=False):
         self.sod_model, self.size, self.train, self.chans = sod_model, size, train, chans
@@ -140,16 +158,18 @@ def loss_fn(logit, gt):
 
 
 @torch.no_grad()
-def predict_maps(net, sod_model, dataset, size, device, out_dir=None, chans=None, prompt="mask_soft"):
-    """Full-size uint8 maps (resized back from size x size); returns per-image metrics."""
+def predict_maps(net, sod_model, dataset, size, device, out_dir=None, chans=None, prompt="mask_soft", live=False):
+    """Full-size uint8 maps (resized back from size x size); returns per-image metrics.
+    live: embeddings missing from the cache are computed with SAM (live_embed)."""
     net.eval()
     per = []
     dataset, ids = split_spec(dataset)
+    get_embed = live_embed if live else load_embed
     for id_ in ids:
         inp = pipeline.load_inputs(sod_model, dataset, prompt, id_)
         x = features(inp, size)
         x = torch.from_numpy(x if chans is None else x[chans])[None].to(device)
-        e = torch.from_numpy(load_embed(dataset, id_))[None].to(device) if net.emb else None
+        e = torch.from_numpy(get_embed(dataset, id_))[None].to(device) if net.emb else None
         with torch.autocast(device, dtype=torch.bfloat16):
             p = torch.sigmoid(net(x, e).float())[0, 0].cpu().numpy()
         h, w = inp["sod"].shape
@@ -181,6 +201,9 @@ def main():
                     help="channel multiplier of the U-Net (1: 32-64-128-256, the paper's head; 2: 64-...-512)")
     ap.add_argument("--sam-embed", action="store_true",
                     help="also feed SAM 2.1's image embedding (sam_embed.py cache) into the last two encoder levels")
+    ap.add_argument("--embed-live", action="store_true",
+                    help="with --sam-embed: test-time embeddings missing from the cache are computed with SAM "
+                         "(live_embed); training and per-epoch validation still read the cache")
     ap.add_argument("--eval-only", default=None,
                     help="path of a trained head (.pt): no training, only write and score the maps of "
                          "--val-datasets and --test-datasets with it (results/head/<tag>.json)")
@@ -200,7 +223,8 @@ def main():
         test = {}
         for ds in args.val_datasets + args.test_datasets:
             test[ds] = predict_maps(net, args.sod_model, ds, args.size, device,
-                                    data.run_dir(tag, split_spec(ds)[0], "sod"), chans, args.prompt)
+                                    data.run_dir(tag, split_spec(ds)[0], "sod"), chans, args.prompt,
+                                    live=args.embed_live)
             print(metrics.format_row(f"{ds} {tag}", test[ds]), flush=True)
         (ckpt_dir / f"{tag}.json").write_text(json.dumps({"args": vars(args), "test": test}, indent=1))
         return
@@ -246,7 +270,7 @@ def main():
     test = {}
     for ds in args.val_datasets + args.test_datasets:
         test[ds] = predict_maps(net, args.sod_model, ds, args.size, device, data.run_dir(tag, split_spec(ds)[0], "sod"),
-                                chans, args.prompt)
+                                chans, args.prompt, live=args.embed_live)
         print(metrics.format_row(f"{ds} {tag}", test[ds]), flush=True)
     (ckpt_dir / f"{tag}.json").write_text(json.dumps({"args": vars(args), "best_val_F": best, "log": log,
                                                       "test": test}, indent=1))
