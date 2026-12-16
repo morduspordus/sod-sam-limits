@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH -J sod_n17run
-#SBATCH -p VISION -A vision_group -q vision --gres=gpu:visiongpu:1 --constraint=ADA6000 --nice=100
+#SBATCH -p VISION -A vision_group -q vision --gres=gpu:visiongpu:1 --constraint="ADA6000|Blackwell" --nice=100
 #SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208
 #SBATCH -c 6 --mem=40G -t 9:30:00
 #SBATCH -o /u801/oveksler/sodsam/dec17n_run_%A_%a.log

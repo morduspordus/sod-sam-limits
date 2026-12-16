@@ -302,8 +302,10 @@ def main():
     for ds in args.test_datasets:
         test[ds] = evaluate(runner, args.sod_model, ds, out_tag=args.tag)
         print(f"{ds} {args.tag} F={test[ds]['Fmax']:.4f} MAE={test[ds]['MAE']:.4f}", flush=True)
+    import socket
     (out / f"{args.tag}.json").write_text(json.dumps({"args": vars(args), "best_val_F": best_f, "log": log,
-                                                      "test": test}, indent=1))
+                                                      "gpu": torch.cuda.get_device_name(0), "host": socket.gethostname(),
+                                                      "torch": torch.__version__, "test": test}, indent=1))
     print("SAMFT_DONE", flush=True)
 
 

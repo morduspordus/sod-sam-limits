@@ -4,8 +4,9 @@ The ImageNet model's absolute 56 x 56 position embedding is not representable in
 background + tiled 8 x 8 window): the least-squares fit (imagenet_hiera.fit_pos_embed) keeps ~75% of its variance and
 changes the trunk's stage-4 features markedly. Starting from that fit, only the two position tensors (16,128 numbers;
 every other trunk tensor is the ImageNet model's) are optimized so that the trunk reproduces the ImageNet Hiera's own
-stage outputs (timm, exact embedding) at 224 x 224 on unlabeled DUTS-TR training images (no labels, no SAM weights).
-Checked on held-out ECSSD images: per-stage cosine to timm's features and top-1 agreement of timm's ImageNet
+stage outputs (timm, exact embedding) at 224 x 224 on unlabeled DUTS-TR training images (no labels, no SAM weights);
+Adam, lr 1e-4 (cosine), 2000 steps of 16 images, the step (or the least-squares fit itself) selected by the same
+feature loss on 256 held-out DUTS-TR images. Checked on held-out ECSSD images: per-stage cosine to timm's features and top-1 agreement of timm's ImageNet
 classifier, for the exact embedding, the least-squares fit and the calibrated one.
 
   python scripts/nonsam_pos_calib.py --out ~/sodsam/weights_nonsam/hiera_l_in1k_sam2pos.pt --report results/nonsam/pos_calib.json
@@ -59,9 +60,11 @@ def main():
     ap.add_argument("--timm-path", default=os.path.expanduser("~/sodsam/pylib_timm"))
     ap.add_argument("--train-images", type=int, default=4000)
     ap.add_argument("--test-images", type=int, default=200)
-    ap.add_argument("--steps", type=int, default=1500)
+    ap.add_argument("--val-images", type=int, default=256)
+    ap.add_argument("--val-every", type=int, default=100)
+    ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--batch", type=int, default=16)
-    ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--out", required=True)
     ap.add_argument("--report", required=True)
     args = ap.parse_args()
@@ -92,13 +95,33 @@ def main():
     report["exact_pos"] = ev(exact)
     report["lstsq_pos"] = ev()
     print("exact", report["exact_pos"], "\nlstsq", report["lstsq_pos"], flush=True)
-    init = {k: trunk.state_dict()[k].clone() for k in ("pos_embed", "pos_embed_window")}
+    keys = ("pos_embed", "pos_embed_window")
+    init = {k: trunk.state_dict()[k].clone() for k in keys}
     trunk.pos_embed.requires_grad_(True)
     trunk.pos_embed_window.requires_grad_(True)
     opt = torch.optim.Adam([trunk.pos_embed, trunk.pos_embed_window], lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
-    train_ids = data.list_ids("DUTS-TR")
-    train_ids = [train_ids[j] for j in sorted(rng.choice(len(train_ids), args.train_images, replace=False))]
+    all_ids = data.list_ids("DUTS-TR")
+    perm = rng.permutation(len(all_ids))
+    train_ids = [all_ids[j] for j in sorted(perm[: args.train_images])]
+    # held-out DUTS-TR images (not in the calibration subset) select the step: the feature loss, not ECSSD
+    val_ids = [all_ids[j] for j in sorted(perm[args.train_images: args.train_images + args.val_images])]
+    xv = torch.stack([load224("DUTS-TR", i) for i in val_ids])
+    with torch.no_grad():
+        rv = [[t.cpu() for t in ref.forward_intermediates(xv[k:k + 32].to(dev), indices=4, intermediates_only=True)]
+              for k in range(0, len(xv), 32)]
+
+    def val_loss():
+        with torch.no_grad():
+            tot = 0.0
+            for n, k in enumerate(range(0, len(xv), 32)):
+                s = trunk(xv[k:k + 32].to(dev))
+                tot += float(sum(((a - t.to(dev)) ** 2).mean() / t.to(dev).var() for a, t in zip(s, rv[n])))
+            return tot / len(rv)
+
+    best = (val_loss(), -1, {k: init[k].clone() for k in keys})
+    report["val_curve"] = [(-1, best[0])]
+    print(f"step -1 (least-squares fit) val loss {best[0]:.4f}", flush=True)
     t0 = time.time()
     for step in range(args.steps):
         b = rng.choice(len(train_ids), args.batch, replace=False)
@@ -111,10 +134,19 @@ def main():
         loss.backward()
         opt.step()
         sched.step()
-        if step % 100 == 0 or step == args.steps - 1:
-            print(f"step {step} loss {loss.item():.4f} ({time.time() - t0:.0f}s)", flush=True)
+        if (step + 1) % args.val_every == 0 or step == args.steps - 1:
+            vl = val_loss()
+            report["val_curve"].append((step, vl))
+            print(f"step {step} train loss {loss.item():.4f} val loss {vl:.4f} ({time.time() - t0:.0f}s)", flush=True)
+            if vl < best[0]:
+                best = (vl, step, {k: trunk.state_dict()[k].detach().clone() for k in keys})
     trunk.pos_embed.requires_grad_(False)
     trunk.pos_embed_window.requires_grad_(False)
+    with torch.no_grad():
+        trunk.pos_embed.copy_(best[2]["pos_embed"])
+        trunk.pos_embed_window.copy_(best[2]["pos_embed_window"])
+    report["selected_step"], report["selected_val_loss"] = best[1], best[0]
+    print(f"selected step {best[1]} (val loss {best[0]:.4f})", flush=True)
     report["calibrated_pos"] = ev()
     report["final_loss"] = float(loss.item())
     report["pos_change_rel"] = {k: float((trunk.state_dict()[k] - init[k]).norm() / init[k].norm()) for k in init}
