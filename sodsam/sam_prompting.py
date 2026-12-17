@@ -45,7 +45,7 @@ class SamRunner:
         # the predictor thresholds logits at mask_threshold = 0 when return_logits=False
         return logits > 0, np.asarray(scores, dtype=np.float64), 1 / (1 + np.exp(-logits))
 
-    def from_mask(self, sod_map, mode="soft", threshold=127.0, multimask=True, pts=False):
+    def from_mask(self, sod_map, mode="soft", threshold=127.0, multimask=True, pts=False, box=False):
         """Three masks (3,H,W bool), scores and probabilities for an SOD map prompt; call set_image first.
 
         mode: soft (the 0..255 map as logits, original script), binary (thresholded map as +-10),
@@ -53,6 +53,8 @@ class SamRunner:
         signed (graded and symmetric: SIGNED_LOGIT * (2s - 1) of the max-normalized map s).
         pts: also one positive point at the interior-most pixel of the thresholded SOD mask and one
         negative point at the interior-most pixel of its complement (sod_points).
+        box: also the box of the thresholded SOD mask (sod_box(sod_map, threshold), in the coordinates of
+        sod_map, i.e. of the crop when called from from_zoom; Dec 18 review).
         multimask=False: SAM's single-mask output (1,H,W) instead.
         """
         m = np.array(Image.fromarray(sod_map.astype(np.uint8)).resize((self.MASK_SIZE, self.MASK_SIZE), Image.NEAREST))
@@ -73,6 +75,8 @@ class SamRunner:
             coords, labels = sod_points(sod_map, threshold)
             if len(labels):
                 kw = {"point_coords": coords, "point_labels": labels}
+        if box:
+            kw["box"] = np.asarray(sod_box(sod_map, threshold), dtype=np.float32)
         return self._predict(mask_input=prompt[None], multimask_output=multimask, **kw)
 
     def from_mask_and_box(self, sod_map, threshold=127.0, multimask=True):
@@ -145,23 +149,26 @@ class SamRunner:
         return self.from_mask(f(sod_map.astype(np.uint8), kernel), "soft")
 
     def from_zoom(self, img, sod_map, threshold=127.0, margin=0.25, max_frac=0.3, multimask=True,
-                  mode="soft", pts=False):
+                  mode="soft", pts=False, box=False):
         """Zoom-in prompting: the image is cropped to the box of the thresholded SOD map enlarged by
         `margin` of its size, encoded again, prompted with the soft map of the crop, and the masks are
         pasted back (background outside the crop). Falls back to the soft prompt on the whole image
         when the box covers more than max_frac of it. Leaves the predictor on the crop.
-        multimask=False: SAM's single-mask output. mode, pts: the mask encoding and points of from_mask
-        (the paper's prompt is mode="soft", pts=False)."""
+        multimask=False: SAM's single-mask output. mode, pts, box: the mask encoding, points and box of
+        from_mask (the paper's prompt is mode="soft", pts=False, box=False); the box is that of the
+        thresholded map in the crop's coordinates (the whole image's on the fallback)."""
         h, w = sod_map.shape
         x0, y0, x1, y1 = sod_box(sod_map, threshold)
         bw, bh = x1 - x0 + 1, y1 - y0 + 1
         if bw * bh > max_frac * h * w or min(bw, bh) < 8:
             self.set_image(img)
-            return self.from_mask(sod_map, mode, threshold, multimask=multimask, pts=pts)
+            return self.from_mask(sod_map, mode, threshold, multimask=multimask, pts=pts, box=box)
         mx, my = int(margin * bw), int(margin * bh)
         X0, Y0, X1, Y1 = max(0, x0 - mx), max(0, y0 - my), min(w, x1 + 1 + mx), min(h, y1 + 1 + my)
         self.set_image(np.ascontiguousarray(img[Y0:Y1, X0:X1]))
-        mk, sc, pr = self.from_mask(sod_map[Y0:Y1, X0:X1], mode, threshold, multimask=multimask, pts=pts)
+        if box:   # the crop holds every pixel of the thresholded mask, hence its maximum: the same box, shifted
+            assert sod_box(sod_map[Y0:Y1, X0:X1], threshold) == [x0 - X0, y0 - Y0, x1 - X0, y1 - Y0]
+        mk, sc, pr = self.from_mask(sod_map[Y0:Y1, X0:X1], mode, threshold, multimask=multimask, pts=pts, box=box)
         masks, probs = np.zeros((len(mk), h, w), bool), np.zeros((len(mk), h, w), np.float32)
         masks[:, Y0:Y1, X0:X1], probs[:, Y0:Y1, X0:X1] = mk, pr
         return masks, sc, probs

@@ -18,6 +18,9 @@ Mask encodings of the zoom-in prompt (second review): mask_zoom_binary (+-10), m
 mask_zoom_signed (10 (2s - 1)), mask_zoom_pts (the paper's soft encoding plus a positive and a negative point)
   python scripts/run_sam.py --sod-model samba --prompt mask_zoom_binary mask_zoom_logit mask_zoom_signed \
       mask_zoom_pts --save-probs --datasets MSOD MSRA-B1K DUTS-TE
+Box plus mask in the zoom-in prompt (Dec 18 review): mask_zoom_box (the paper's soft encoding plus the box of the
+thresholded SOD map, max-normalized map >= 127, in the crop's coordinates), mask_zoom_logit_box (2 logit s plus that box)
+  python scripts/run_sam.py --sod-model samba --prompt mask_zoom_box mask_zoom_logit_box --save-probs --datasets MSOD
 """
 import argparse
 import json
@@ -40,7 +43,8 @@ def main():
                     choices=["mask_soft", "mask_binary", "mask_logit", "box_sod", "box_margin", "center",
                              "mask_comp", "mask_erode", "mask_dilate", "box_mask", "mask_flip", "mask_inv",
                              "mask_zoom", "mask_zoom1", "box_thr", "box_mask1",
-                             "mask_zoom_binary", "mask_zoom_logit", "mask_zoom_signed", "mask_zoom_pts"],
+                             "mask_zoom_binary", "mask_zoom_logit", "mask_zoom_signed", "mask_zoom_pts",
+                             "mask_zoom_box", "mask_zoom_logit_box"],
                     help="several prompts share one image encoding per image")
     ap.add_argument("--suffix", default="", help="appended to the output subdir, e.g. _hq for another SAM")
     ap.add_argument("--save-probs", action="store_true",
@@ -111,6 +115,8 @@ def main():
                     masks, sc, probs = sam.from_zoom(img, sod, multimask=False)
                 elif p == "mask_zoom_pts":       # the paper's soft zoom prompt plus a positive and a negative point
                     masks, sc, probs = sam.from_zoom(img, sod, mode="soft", pts=True)
+                elif p in ("mask_zoom_box", "mask_zoom_logit_box"):   # Dec 18: + the box, in the crop's coordinates
+                    masks, sc, probs = sam.from_zoom(img, sod, mode=p[len("mask_zoom_"):-len("_box")] or "soft", box=True)
                 elif p.startswith("mask_zoom_"):  # the zoom-in prompt with another mask encoding
                     masks, sc, probs = sam.from_zoom(img, sod, mode=p[len("mask_zoom_"):])
                 elif p == "box_mask1":
