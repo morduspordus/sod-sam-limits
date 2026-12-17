@@ -1,7 +1,8 @@
-# What limits the refinement of SOD with SAM?
+# How much can a frozen SAM still refine a strong SOD model?
 
-Code for the paper *What Limits the Refinement of Salient Object Detection with the Segment Anything
-Model?* (O. Veksler). It refines the saliency map of a trained salient object detection (SOD) model with
+Code for the paper *How Much Can a Frozen Segment Anything Model Still Refine a Strong Salient Object
+Detector?* (O. Veksler), submitted to Computer Vision and Image Understanding. Earlier versions of the paper
+had other titles. It refines the saliency map of a trained salient object detection (SOD) model with
 SAM 2.1, by a graph cut with six parameters or by a small learned fusion head, and contains every
 evaluation and analysis of the paper: the baselines, the ablations, the post-processing variants, the
 oracles, the error decomposition, and the multi-annotator evaluation.
@@ -91,6 +92,27 @@ Added in the later rounds (v1.6; job scripts in `jobs/dec*`):
 - `dec10_tables.py` and `variant_summary_table.py --paper <dir>` the one-binarization error table, the
   same-object outline table, and Table S1, which summarizes every variant against its reference;
 - `bootstrap_ci.py --b 10000` for the primary comparisons with 10000 resamples.
+
+Added for the CVIU version (v1.7; job scripts in `jobs/dec1[1-8]*`; each script's docstring gives its use):
+
+- statistics and tables of the review rounds: `boot_table1.py` (significance marks of Table 1), `dec11b_tables.py`,
+  `dec12_tables.py`, `dec12b_stats.py`, `dec13_*.py`, `dec15_retune_eval.py` and `dec15_retune_table.py` (the vote's
+  gain with the tuning variance), `dec16_head_seed_boot.py` (the head's gain with the seed variance),
+  `dec15_type_distance.py`, `null_decomp.py`, `es_empty_check.py`;
+- the outline comparison: `dec12_outline.py`, `fig_outline.py`, `dec15_fragments.py`, `dec17_morph.py` and
+  `dec17_morph_summary.py` (erosion and dilation of the masks), `dec18_outline_auc.py` (threshold-free measure),
+  `hr_boot.py` and `hr_pmean.py` (high-resolution sets);
+- the weaker and retrained Samba models: `dec16_half_eval.py`, `dec16_epochs_table.py`;
+- the dense CRF with the vote's search budget: `dec16_crf_search.py`;
+- Samba's maps without 8-bit rounding: `samba_float_pred.py`, `dec17_float_check.py`, `dec17_float_eval.py`
+  (`tune2.py --sod-float`), and the saturation analysis `dec17_sat_stats.py`, `dec17_sat_analysis.py`;
+- the adapted SAM: `dec16_adapt.py`, `finetune_sam_decoder.py --lora-rank` and the non-SAM control
+  (`--init imagenet_hiera_timm --no-dyn-fallback`, `sodsam/timm_hiera_trunk.py`, `nonsam_timm_gate.py`; the earlier
+  port into SAM 2's trunk is `sodsam/imagenet_hiera.py`, `nonsam_hiera_check.py`, `nonsam_pos_calib.py`), summarized
+  by `dec17_nonsam.py`;
+- the headroom view: `dec18_headroom.py`;
+- the box added to the zoom-in prompt: `run_sam.py --prompt mask_zoom_box mask_zoom_logit_box`, `dec18_mask_check.py`,
+  `dec18_box_eval.py`, `dec18_outline.py`, `dec18_box_table.py`.
 
 ## License
 
