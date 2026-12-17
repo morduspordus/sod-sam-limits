@@ -185,8 +185,10 @@ def main():
                     help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
     ap.add_argument("--eval-only", action="store_true",
                     help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
-    ap.add_argument("--init", choices=["sam", "imagenet_hiera"], default="sam",
-                    help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L, the rest random (Dec 17)")
+    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm"], default="sam",
+                    help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L ported into SAM 2's Hiera, "
+                         "the rest random (Dec 17); imagenet_hiera_timm: the ImageNet Hiera-L in its own timm code "
+                         "(sodsam/timm_hiera_trunk.py) as the trunk, the rest random")
     ap.add_argument("--hiera-weights", default=None, help="ImageNet Hiera-L safetensors (default in imagenet_hiera)")
     ap.add_argument("--hiera-pos", default=None,
                     help="calibrated position tensors of scripts/nonsam_pos_calib.py (else the least-squares fit)")
@@ -197,6 +199,15 @@ def main():
     rng = np.random.default_rng(args.seed)
     if args.init == "sam":
         runner = SamRunner()
+    elif args.init == "imagenet_hiera_timm":
+        from sodsam.imagenet_hiera import DEFAULT_WEIGHTS
+        from sodsam.timm_hiera_trunk import TimmHieraTrunk
+        assert args.lora_rank > 0 and args.no_dyn_fallback, "the LoRA control: --lora-rank, --no-dyn-fallback"
+        runner = SamRunner(checkpoint=None)
+        m = runner.predictor.model
+        m.image_encoder.trunk = TimmHieraTrunk(args.hiera_weights or DEFAULT_WEIGHTS, img_size=m.image_size).to(
+            runner.device)
+        print("timm ImageNet Hiera trunk: " + json.dumps(m.image_encoder.trunk.load_report), flush=True)
     else:
         from sodsam.imagenet_hiera import DEFAULT_WEIGHTS, load_imagenet_hiera
         assert args.lora_rank > 0 and args.no_dyn_fallback, "imagenet_hiera is the LoRA control: --lora-rank, --no-dyn-fallback"
@@ -217,7 +228,7 @@ def main():
     print(f"init {args.init}, dynamic multimask fallback {dec.dynamic_multimask_via_stability}", flush=True)
     lora = add_lora(model, args.lora_rank, args.lora_alpha) if args.lora_rank else []
     extra_mods, extra_par = {}, []
-    if args.init == "imagenet_hiera":     # not pretrained any more and on the prompt's path: trained too
+    if args.init != "sam":     # not pretrained any more and on the prompt's path: trained too
         pe = model.sam_prompt_encoder
         extra_mods = {"neck": model.image_encoder.neck, "prompt_enc": pe,
                       "no_mem": torch.nn.ParameterList([model.no_mem_embed])}
