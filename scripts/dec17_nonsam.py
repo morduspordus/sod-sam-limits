@@ -4,7 +4,7 @@ controls (training-set size, map source; Table S-oof) hold for it? (jobs/dec17_n
   check-run JSON BOOT     a finished run: all six test sets scored, bootstrap present with the same n; prints the
                           validation curve and the selected epoch
   summary [--out DIR]     per-run F^max and gains with paired 95% intervals, means over runs, validation curves, for
-                          A (no SAM pretraining, 8 and 20 epochs), B1 (3950-image DUTS-TR subset), B2 (MSRA-B4K with the
+                          A (no SAM pretraining: timm trunk; ported trunk), B1 (3950-image DUTS-TR subset), B2 (MSRA-B4K with the
                           half-DUTS-TR models' maps), next to the SAM LoRA run and the plain decoder (local results)
 """
 import argparse
@@ -62,8 +62,11 @@ def summary(args):
     out = {"protocol": "as Table S-adapt-oof: epoch selected on MSOD + MSRA-B1K, applied to the released Samba's maps; "
                        "gain = F^max - F^max of the Samba map, paired bootstrap over images (2000 resamples, rng 0)"}
     m = {}
-    m["A_nonsam_lora_8ep"] = collect(up, "nonsam_lora")
-    m["A_nonsam_lora_20ep"] = collect(up, "nonsam_lora_e20", seeds=(0,))
+    # A: the faithful control (ImageNet Hiera-L in its own timm code); A_ported: the earlier port into SAM 2's Hiera
+    # (position embedding not representable: stage-4 cosine 0.61 with the original), a sensitivity row
+    m["A_timm_trunk_lora_8ep"] = collect(up, "nonsam_timm_lora8")    # timm_run8.sbatch (18 h guard)
+    m["A_timm_trunk_lora_5h_guard"] = collect(up, "nonsam_timm_lora")  # timm_run.sbatch: 5 h guard, 4 / 3 epochs
+    m["A_ported_trunk_lora_8ep"] = collect(up, "nonsam_lora")
     m["sam_lora_dtr_oof"] = collect(ROOT / "results" / "dec16_adapt", "samba_oof_samft_lora")
     m["sam_lora_dtr_oof_nofallback"] = collect(up, "samba_oof_samft_lora_nofb", seeds=(0,))
     m["B1_sam_lora_sub3950_oof"] = collect(up, "samba_oof_sub3950_lora")
