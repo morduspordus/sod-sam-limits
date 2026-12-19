@@ -301,7 +301,12 @@ def fig_teaser(sod, out, i, gc_name):
     for first, flab, model, name in ((tile(data.load_image(DS, i)), "Image", sod, "SelfReformer"),
                                      (tile(data.load_gt(DS, i), True), "Ground truth", "samba", "Samba")):
         s, gc, hd = outputs(model, i, gc_name, f"{model}_hz")
-        rows.append([first, tile(s)] + [tile(m, True) for m in sam_masks(model, i)] + [tile(gc), tile(hd)])
+        g = data.load_gt(DS, i)
+        sams = sam_masks(model, i)
+        fs = [fval(m, g) for m in [s] + list(sams) + [gc, hd]]   # per-image F, printed on the tiles (Dec 18 review)
+        print(name, "F map/SAM1-3/vote/head", " ".join(f"{v:.4f}" for v in fs))
+        tiles = [tile(s)] + [tile(m, True) for m in sams] + [tile(gc), tile(hd)]
+        rows.append([first] + [tag(t, "F " + f3(v), "br") for t, v in zip(tiles, fs)])
         labels.append([flab, f"{name} map", "SAM mask 1", "SAM mask 2", "SAM mask 3", "Tuned vote", "Fusion head"])
     grid_labeled(rows, labels, out / "teaser_v3.pdf")
 
