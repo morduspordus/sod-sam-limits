@@ -81,13 +81,16 @@ def main():
         models[name] = (s, v)
         print(f"{name:14s} SOD " + " ".join(f"{x:.3f}" for x in s) + " | gain " + " ".join(f"{b - a:+.4f}" for a, b in zip(s, v)))
     markers = ["s", "D", "v", "^", "o", "P", "X"]
+    # Okabe-Ito colours (Dec 18 review b: grey half-filled markers were hard to tell apart); recent models blue/green/
+    # purple, earlier ones vermillion/orange/black; the paper's two models (Samba, SelfReformer) filled
+    colors = ["#0072B2", "#56B4E9", "#009E73", "#CC79A7", "#D55E00", "#E69F00", "#000000"]
     # 2 x 3 grid at about the text width (6.7 in), so that 8-9 pt text stays legible in print; the 6th cell is the legend
     fig, grid = plt.subplots(2, 3, figsize=(6.7, 4.6))
     axes = grid.ravel()[:len(BENCH)]
     for j, (ax, b) in enumerate(zip(axes, BENCH)):
         for k, (name, (s, v)) in enumerate(models.items()):
-            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=42, edgecolors="0.15", linewidths=1.0,
-                       facecolors="0.15" if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=46, edgecolors=colors[k], linewidths=1.3,
+                       facecolors=colors[k] if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
         ax.margins(x=0.12)                     # no marker cut at the panel edge (wider, Dec 13c)
         ax.set_title(b, fontsize=11.5)
@@ -125,14 +128,14 @@ def main():
         ins = ax.inset_axes(box)
         for k, (name, (s, v)) in enumerate(models.items()):
             if k in recent:
-                ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=34, edgecolors="0.15", linewidths=0.9,
-                            facecolors="0.15" if k in (0, 4) else "none", zorder=3)
+                ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=36, edgecolors=colors[k], linewidths=1.1,
+                            facecolors=colors[k] if k in (0, 4) else "none", zorder=3)
         ins.set_xlim(min(xs) - 0.22 * dx - 0.001, max(xs) + 0.22 * dx + 0.001)
         ins.set_ylim(min(ys) - 0.3 * dy - 0.8, max(ys) + 0.3 * dy + 0.8)
         ins.xaxis.set_major_locator(MaxNLocator(2))      # its own scale, two ticks per axis
         ins.yaxis.set_major_locator(MaxNLocator(2, integer=True))
-        ins.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.3f}"[1:]))
-        ins.tick_params(labelsize=6.5, length=2, pad=1)
+        ins.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.3f}".rstrip("0")[1:]))   # .88, not .880 (labels touched)
+        ins.tick_params(labelsize=8, length=2, pad=1)
         ind = ax.indicate_inset_zoom(ins, edgecolor="0.5", alpha=1.0, linewidth=0.7)
         for c in getattr(ind, "connectors", ind[1] if isinstance(ind, tuple) else []):   # single solid lines
             c.set_linestyle("-")
