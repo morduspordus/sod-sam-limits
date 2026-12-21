@@ -28,8 +28,8 @@ from sodsam.fusion2 import fuse2, prepare
 OUT = Path(__file__).resolve().parents[1] / "results" / "dec15_retune"
 
 
-def _image(id_, ds, params, model, scores):
-    inp = pipeline.load_inputs("samba", ds, "mask_zoom", id_, scores)
+def _image(id_, ds, params, model, scores, sod_model="samba"):
+    inp = pipeline.load_inputs(sod_model, ds, "mask_zoom", id_, scores)
     gt = inp["gt"].astype(bool)
     x = prepare(inp)
     curves = [metrics.f_curve(inp["sod"], gt)]
@@ -50,16 +50,20 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--b", type=int, default=2000)
+    ap.add_argument("--sod-model", default="samba", help="Dec 21: also VST++-B (vstpp); output <sod>_<dataset>.json")
     args = ap.parse_args()
     res = [json.loads(Path(p).read_text()) for p in args.params]
+    for p, r in zip(args.params, res):                         # every vote must be this SOD model's, paper prompt
+        assert r["args"]["sod_model"] == args.sod_model and r["prompt"] == "mask_zoom", p
     models = {tuple(r["model"]) for r in res}
     assert len(models) == 1, models
     model = models.pop()
     params = [r["params"] for r in res]
     ids = data.list_ids(args.dataset)[:args.limit]
-    scores = pipeline.load_scores("samba", args.dataset, "mask_zoom")
+    scores = pipeline.load_scores(args.sod_model, args.dataset, "mask_zoom")
     with Pool(args.workers) as pool:
-        C = np.stack(pool.map(partial(_image, ds=args.dataset, params=params, model=model, scores=scores), ids,
+        C = np.stack(pool.map(partial(_image, ds=args.dataset, params=params, model=model, scores=scores,
+                                      sod_model=args.sod_model), ids,
                               chunksize=8))                      # images x (1 + P) x 256
     S, V = C[:, 0], C[:, 1:]
     f_sod, f_paper = fmax(S), fmax(V[:, 0])
@@ -88,7 +92,9 @@ def main():
            "nested_p_gt0": float(np.mean(np.array(nested_b) > 0)), "params": args.params}
     OUT.mkdir(parents=True, exist_ok=True)
     tag = f"_lim{args.limit}" if args.limit else ""
-    (OUT / f"{args.dataset}{tag}.json").write_text(json.dumps(out, indent=1))
+    pre = "" if args.sod_model == "samba" else f"{args.sod_model}_"
+    out["sod_model"] = args.sod_model
+    (OUT / f"{pre}{args.dataset}{tag}.json").write_text(json.dumps(out, indent=1))
     print(f"  paper gain {out['gain_paper']:+.4f} [{out['boot_paper'][0]:+.4f}, {out['boot_paper'][1]:+.4f}] | re-tuned "
           f"gains {out['retuned']['min']:+.4f}..{out['retuned']['max']:+.4f} (mean {out['retuned']['mean']:+.4f}, SD "
           f"{out['retuned']['sd']:.4f}) | nested [{out['boot_nested'][0]:+.4f}, {out['boot_nested'][1]:+.4f}] "

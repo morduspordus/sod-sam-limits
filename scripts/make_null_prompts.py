@@ -30,7 +30,9 @@ from sodsam import data
 SOURCES = {"tta": lambda sod: [f"{sod}_tta_{v}" for v in ("flip", "s384", "s512")],
            "ens": lambda sod: ["mdsam", "vscode", "vstpp"],
            # Dec 14 (CVIU review M3): MDSAM is built on SAM, so a control without any SAM: SelfReformer in its place
-           "ens2": lambda sod: ["selfreformer", "vscode", "vstpp"]}
+           # Dec 21 (CVIU review, major 4): the same control for VST++-B, which takes Samba in its own place. The first
+           # three of the list other than the refined model, so Samba's sources are unchanged.
+           "ens2": lambda sod: [m for m in ("selfreformer", "vscode", "vstpp", "samba") if m != sod][:3]}
 FIXED_SCORES = [1.0, 0.99, 0.98]
 
 
@@ -90,6 +92,8 @@ def main():
                 (out / "perm.json").write_text(json.dumps(perm))
             else:
                 models = SOURCES[kind](args.sod_model)
+                assert args.sod_model not in models and len(models) == 3, models
+                print(f"null_{kind} {args.sod_model} {ds}: sources {models}", flush=True)
                 missing = [m for m in models if not data.run_dir(m, ds, "sod").exists()]
                 if missing:
                     raise FileNotFoundError(f"{ds}: no maps for {missing}")

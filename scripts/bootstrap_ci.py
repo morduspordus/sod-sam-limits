@@ -41,7 +41,10 @@ def main():
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--tag", required=True)
+    ap.add_argument("--alpha", type=float, default=0.05,
+                    help="two-sided level of the percentile interval (Dec 21: 0.01 = Bonferroni over five benchmarks)")
     args = ap.parse_args()
+    lo, hi = 100 * args.alpha / 2, 100 * (1 - args.alpha / 2)
     names = [m.split("=", 1)[0] for m in args.maps]
     srcs = [tuple(m.split("=", 1)[1].split(":", 1)) for m in args.maps]
     rng = np.random.default_rng(0)
@@ -60,10 +63,12 @@ def main():
                 a, b = (names.index(x) for x in c.split("-"))
                 df, dm = fmax[:, a] - fmax[:, b], mae[:, a] - mae[:, b]
                 res[f"{c}/{ds}"] = {
-                    "F_diff": float(f0[a] - f0[b]), "F_ci": [float(np.percentile(df, 2.5)), float(np.percentile(df, 97.5))],
+                    "F_diff": float(f0[a] - f0[b]), "F_ci": [float(np.percentile(df, lo)), float(np.percentile(df, hi))],
                     "F_p_better": float((df > 0).mean()),
-                    "MAE_diff": float(m0[a] - m0[b]), "MAE_ci": [float(np.percentile(dm, 2.5)), float(np.percentile(dm, 97.5))],
+                    "MAE_diff": float(m0[a] - m0[b]), "MAE_ci": [float(np.percentile(dm, lo)), float(np.percentile(dm, hi))],
                     "MAE_p_better": float((dm < 0).mean()), "n": n}
+                if args.alpha != 0.05:
+                    res[f"{c}/{ds}"]["alpha"] = args.alpha
                 r = res[f"{c}/{ds}"]
                 print(f"{args.tag} {c:9s} {ds:10s} dF {r['F_diff']:+.4f} [{r['F_ci'][0]:+.4f}, {r['F_ci'][1]:+.4f}] "
                       f"P(>0)={r['F_p_better']:.3f} | dMAE {r['MAE_diff']:+.4f} [{r['MAE_ci'][0]:+.4f}, "

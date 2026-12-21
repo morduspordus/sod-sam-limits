@@ -29,13 +29,19 @@ from sodsam import data, metrics
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 OUT = RES / "dec16_head_seed"
+OUT_P2 = RES / "dec21_p2" / "head_seed"
 RUNS = ("_hz", "_hz_s1", "_hz_s2")
 
 
-def _curves(id_, ds, sod):
+# Dec 21 (CVIU review, major 1): --p2 does the same for the head trained on the box prompt's masks (results/dec20_p2/heads,
+# output/<sod>_hzp2_s{0,1,2}). Each run must then reproduce its own json (1e-6); there is no table1_marks entry.
+RUNS_P2 = ("_hzp2_s0", "_hzp2_s1", "_hzp2_s2")
+
+
+def _curves(id_, ds, sod, runs=RUNS):
     g = data.load_gt(ds, id_)
     out = []
-    for run in (sod,) + tuple(sod + r for r in RUNS):
+    for run in (sod,) + tuple(sod + r for r in runs):
         p = data.read_png(data.run_dir(run, ds, "sod") / f"{id_}.png")
         assert p.shape == g.shape, (run, ds, id_, p.shape, g.shape)
         out.append(metrics.f_curve(p, g))
@@ -50,9 +56,10 @@ def pct(a):
     return [float(np.percentile(a, 2.5)), float(np.percentile(a, 97.5))]
 
 
-def run(sod, ds, pool, b):
+def run(sod, ds, pool, b, p2=False):
+    runs = RUNS_P2 if p2 else RUNS
     ids = data.list_ids(ds)
-    C = np.stack(pool.map(partial(_curves, ds=ds, sod=sod), ids, chunksize=8))   # images x 4 x 256
+    C = np.stack(pool.map(partial(_curves, ds=ds, sod=sod, runs=runs), ids, chunksize=8))   # images x 4 x 256
     S, H = C[:, 0], C[:, 1:]
     n, K = len(ids), H.shape[1]
     f_sod = fmax(S)
@@ -60,22 +67,32 @@ def run(sod, ds, pool, b):
 
     # reproduction of the stored numbers behind Table 1 and tables/bootstrap.tex
     ev = json.loads((RES / f"eval_{sod}_final.json").read_text())["datasets"][ds]["sod"]["Fmax"]
-    hs = [json.loads((RES / "heads" / f"{sod}{r}.json").read_text())["test"][ds] for r in RUNS]
-    mk = json.loads((RES / "bootstrap" / "table1_marks.json").read_text())[sod][ds]
-    assert mk["n"] == n and all(h["n"] == n for h in hs), (n, mk["n"], [h["n"] for h in hs])
-    checks = {"sod_vs_eval_final": f_sod - ev, "sod_vs_table1_marks": f_sod - mk["Fmax"]["sod"]}
+    hdir = RES / "dec20_p2" / "heads" if p2 else RES / "heads"
+    hs = [json.loads((hdir / f"{sod}{r}.json").read_text())["test"][ds] for r in runs]
+    if p2:
+        for r in runs:                                          # trained on the box prompt's masks
+            assert json.loads((hdir / f"{sod}{r}.json").read_text())["args"]["prompt"] == "mask_zoom_logit_box", r
+    assert all(h["n"] == n for h in hs), (n, [h["n"] for h in hs])
+    checks = {"sod_vs_eval_final": f_sod - ev}
     for k in range(K):
         checks[f"run{k}_vs_heads_json"] = f_runs[k] - hs[k]["Fmax"]
-        checks[f"run{k}_vs_table1_marks"] = f_runs[k] - mk["Fmax"][f"h{k}"]
+    ci_mk = None
+    if not p2:
+        mk = json.loads((RES / "bootstrap" / "table1_marks.json").read_text())[sod][ds]
+        assert mk["n"] == n, (n, mk["n"])
+        checks["sod_vs_table1_marks"] = f_sod - mk["Fmax"]["sod"]
+        for k in range(K):
+            checks[f"run{k}_vs_table1_marks"] = f_runs[k] - mk["Fmax"][f"h{k}"]
     bad = {k: v for k, v in checks.items() if abs(v) > 1e-6}
     assert not bad, (sod, ds, "does not reproduce the stored F^max", bad)
-    rng = np.random.default_rng(0)                              # table1_marks.json's own interval (boot_table1.py)
-    idx = rng.integers(0, n, size=(b, n))
-    dh = np.array([H[i].mean(0).max(-1).mean() - S[i].mean(0).max() for i in idx])
-    ci_mk = pct(dh)
-    assert max(abs(ci_mk[0] - mk["headmean-sod"]["ci"][0]), abs(ci_mk[1] - mk["headmean-sod"]["ci"][1])) < 1e-9, \
-        (sod, ds, "table1_marks interval not reproduced", ci_mk, mk["headmean-sod"]["ci"])
-    del idx
+    if not p2:
+        rng = np.random.default_rng(0)                          # table1_marks.json's own interval (boot_table1.py)
+        idx = rng.integers(0, n, size=(b, n))
+        dh = np.array([H[i].mean(0).max(-1).mean() - S[i].mean(0).max() for i in idx])
+        ci_mk = pct(dh)
+        assert max(abs(ci_mk[0] - mk["headmean-sod"]["ci"][0]), abs(ci_mk[1] - mk["headmean-sod"]["ci"][1])) < 1e-9, \
+            (sod, ds, "table1_marks interval not reproduced", ci_mk, mk["headmean-sod"]["ci"])
+        del idx
 
     # nested bootstrap (scripts/dec15_retune_eval.py order: image resample, then a run)
     rng = np.random.default_rng(0)
@@ -92,7 +109,7 @@ def run(sod, ds, pool, b):
     nested, first, mean3 = map(np.array, (nested, first, mean3))
     gains = np.array(f_runs) - f_sod
     out = {"sod_model": sod, "dataset": ds, "n": n, "b": b, "rng": 0,
-           "fmax_sod": f_sod, "fmax_runs": f_runs, "run_dirs": [f"output/{sod}{r}/{ds}/sod" for r in RUNS],
+           "fmax_sod": f_sod, "fmax_runs": f_runs, "run_dirs": [f"output/{sod}{r}/{ds}/sod" for r in runs],
            "gain_runs": gains.tolist(), "gain_mean3": float(gains.mean()),
            "gain_runs_sd": float(gains.std(ddof=1)), "gain_runs_min": float(gains.min()),
            "gain_runs_max": float(gains.max()),
@@ -101,8 +118,9 @@ def run(sod, ds, pool, b):
            "boot_mean3": pct(mean3), "mean3_p_gt0": float((mean3 > 0).mean()),
            "drawn_run_counts": np.bincount(drawn, minlength=K).tolist(),
            "checks": checks, "table1_marks_ci_recomputed": ci_mk}
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"{sod}_{ds}.json").write_text(json.dumps(out, indent=1))
+    od = OUT_P2 if p2 else OUT
+    od.mkdir(parents=True, exist_ok=True)
+    (od / f"{sod}_{ds}.json").write_text(json.dumps(out, indent=1))
     print(f"{sod} {ds}: n={n} F^max SOD {f_sod:.6f} runs {' '.join(f'{x:.6f}' for x in f_runs)} | gains "
           f"{' '.join(f'{x:+.4f}' for x in gains)} mean {gains.mean():+.4f} | nested [{out['boot_nested'][0]:+.4f}, "
           f"{out['boot_nested'][1]:+.4f}] P(>0) {out['nested_p_gt0']:.3f} | first [{out['boot_first_run'][0]:+.4f}, "
@@ -150,14 +168,16 @@ def main():
     ap.add_argument("--models", nargs="+", default=["selfreformer", "samba"])
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--p2", action="store_true", help="the heads trained on the box prompt's masks (Dec 21)")
     args = ap.parse_args()
     res = {}
     with Pool(args.workers) as pool:
         for m in args.models:
             for ds in data.EVAL_DATASETS:
-                res[(m, ds)] = run(m, ds, pool, args.b)
-    (OUT / "table.tex").write_text(table(res, args.models))
-    print("wrote", OUT / "table.tex")
+                res[(m, ds)] = run(m, ds, pool, args.b, args.p2)
+    od = OUT_P2 if args.p2 else OUT
+    (od / "table.tex").write_text(table(res, args.models))
+    print("wrote", od / "table.tex")
 
 
 if __name__ == "__main__":
