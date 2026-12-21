@@ -1,0 +1,55 @@
+{
+ "sod_model": "selfreformer",
+ "dataset": "ECSSD",
+ "n": 1000,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.9426306451084825,
+ "fmax_runs": [
+  0.9575588693920501,
+  0.958668055220934,
+  0.9586608505561584
+ ],
+ "run_dirs": [
+  "output/selfreformer_hzp2_s0/ECSSD/sod",
+  "output/selfreformer_hzp2_s1/ECSSD/sod",
+  "output/selfreformer_hzp2_s2/ECSSD/sod"
+ ],
+ "gain_runs": [
+  0.01492822428356766,
+  0.016037410112451522,
+  0.01603020544767586
+ ],
+ "gain_mean3": 0.015665279947898347,
+ "gain_runs_sd": 0.0006383190942154999,
+ "gain_runs_min": 0.01492822428356766,
+ "gain_runs_max": 0.016037410112451522,
+ "boot_nested": [
+  0.01209487449383124,
+  0.019227246810740256
+ ],
+ "nested_mean": 0.01559031116639665,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.011534777476947405,
+  0.018228154848598986
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.012240651451206236,
+  0.018965801625986756
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  671,
+  641,
+  688
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

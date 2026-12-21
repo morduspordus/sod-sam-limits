@@ -1,0 +1,66 @@
+{
+ "dataset": "PASCAL-S",
+ "n": 849,
+ "fmax_sod": 0.895308868011664,
+ "fmax_paper_vote": 0.8986930474902356,
+ "gain_paper": 0.003384179478571614,
+ "retuned_gains": [
+  0.0017293179707540407,
+  0.0031723885352924475,
+  0.0032506786561669054,
+  0.002768869656096906,
+  0.0027237462605869123,
+  0.0028353095854206645,
+  0.002695993195738766,
+  0.0028097665268442817,
+  0.0008011479892843232,
+  0.0022893695658520175,
+  0.0027224774187517564,
+  0.0021188641620782933,
+  0.0034217791289665733,
+  0.00336063308781942,
+  0.00302165335819804,
+  0.003446760474340449,
+  0.003139692790522286,
+  0.002691823587688047,
+  0.0029401652411126245
+ ],
+ "retuned": {
+  "min": 0.0008011479892843232,
+  "max": 0.003446760474340449,
+  "mean": 0.0027337072206060397,
+  "sd": 0.0006439799914932018
+ },
+ "boot_paper": [
+  0.0015512985597929657,
+  0.005027565470000863
+ ],
+ "boot_nested": [
+  7.201144471614963e-05,
+  0.004509647369617523
+ ],
+ "nested_p_gt0": 0.9765,
+ "params": [
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed1_rs1.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed3_rs3.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed4_rs4.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed5_rs5.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed6_rs6.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed7_rs7.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed8_rs8.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed9_rs9.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed10_rs10.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed11_rs11.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed12_rs12.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed13_rs13.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed14_rs14.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed15_rs15.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed16_rs16.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed17_rs17.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed18_rs18.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed19_rs19.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed20_rs20.json"
+ ],
+ "sod_model": "vstpp"
+}

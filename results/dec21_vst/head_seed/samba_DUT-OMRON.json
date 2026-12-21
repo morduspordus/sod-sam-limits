@@ -1,0 +1,55 @@
+{
+ "sod_model": "samba",
+ "dataset": "DUT-OMRON",
+ "n": 5168,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.8623071236152392,
+ "fmax_runs": [
+  0.8657836828511131,
+  0.8648015759045934,
+  0.8653291669526624
+ ],
+ "run_dirs": [
+  "output/samba_hzp2_s0/DUT-OMRON/sod",
+  "output/samba_hzp2_s1/DUT-OMRON/sod",
+  "output/samba_hzp2_s2/DUT-OMRON/sod"
+ ],
+ "gain_runs": [
+  0.003476559235873866,
+  0.0024944522893541876,
+  0.0030220433374231748
+ ],
+ "gain_mean3": 0.002997684954217076,
+ "gain_runs_sd": 0.0004915063699738418,
+ "gain_runs_min": 0.0024944522893541876,
+ "gain_runs_max": 0.003476559235873866,
+ "boot_nested": [
+  0.0014098746016289853,
+  0.004440730928448262
+ ],
+ "nested_mean": 0.0029566605993295186,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.0022316400714537414,
+  0.004599961731909538
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.001715728918504847,
+  0.004160027015109215
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  654,
+  689,
+  657
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

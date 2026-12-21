@@ -1,0 +1,55 @@
+{
+ "sod_model": "samba",
+ "dataset": "DUTS-TE",
+ "n": 5019,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.9312541878930554,
+ "fmax_runs": [
+  0.9350415001989509,
+  0.9342198932980884,
+  0.9350190967885796
+ ],
+ "run_dirs": [
+  "output/samba_hzp2_s0/DUTS-TE/sod",
+  "output/samba_hzp2_s1/DUTS-TE/sod",
+  "output/samba_hzp2_s2/DUTS-TE/sod"
+ ],
+ "gain_runs": [
+  0.0037873123058955738,
+  0.002965705405033048,
+  0.003764908895524277
+ ],
+ "gain_mean3": 0.0035059755354842994,
+ "gain_runs_sd": 0.0004680217287609899,
+ "gain_runs_min": 0.002965705405033048,
+ "gain_runs_max": 0.0037873123058955738,
+ "boot_nested": [
+  0.0022943028558114393,
+  0.004492109688898626
+ ],
+ "nested_mean": 0.0035080930494293455,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.002989483600002063,
+  0.004514305531881133
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.002653912720243809,
+  0.004320715204701342
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  660,
+  667,
+  673
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

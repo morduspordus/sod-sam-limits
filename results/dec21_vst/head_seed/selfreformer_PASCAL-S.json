@@ -1,0 +1,55 @@
+{
+ "sod_model": "selfreformer",
+ "dataset": "PASCAL-S",
+ "n": 849,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.8793539809077773,
+ "fmax_runs": [
+  0.8910034277429765,
+  0.8954014853172618,
+  0.8947818399632905
+ ],
+ "run_dirs": [
+  "output/selfreformer_hzp2_s0/PASCAL-S/sod",
+  "output/selfreformer_hzp2_s1/PASCAL-S/sod",
+  "output/selfreformer_hzp2_s2/PASCAL-S/sod"
+ ],
+ "gain_runs": [
+  0.011649446835199195,
+  0.016047504409484548,
+  0.015427859055513249
+ ],
+ "gain_mean3": 0.01437493676673233,
+ "gain_runs_sd": 0.002380590602422207,
+ "gain_runs_min": 0.011649446835199195,
+ "gain_runs_max": 0.016047504409484548,
+ "boot_nested": [
+  0.007906601944763664,
+  0.021051020567287842
+ ],
+ "nested_mean": 0.014401884791354139,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.0060676502711265986,
+  0.0172826198484527
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.00891400863125073,
+  0.020006658634045434
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  609,
+  702,
+  689
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

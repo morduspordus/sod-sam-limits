@@ -1,0 +1,26 @@
+\begin{table}[t]
+\caption{The fusion head's $\Fmax$ gain over the SOD map with the variation between its three training seeds included. Nested paired bootstrap over images (2000 resamples): each replicate draws a resample of the images and one of the three training runs at random, and recomputes both $\Fmax$ on that resample. Mean: the gain of the three-run mean (Table~\ref{m-tab:main} of the paper). Runs: the gains of the three runs. $P(>0)$: share of replicates with a positive gain. $^{*}$ marks an interval that excludes zero. Bounds that would round to .000 are given with four decimals.}
+\label{tab:suppl_head_seed}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Benchmark & mean gain & runs 1 / 2 / 3 & nested 95\% interval & $P(>0)$ \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{SelfReformer}} \\
+DUTS-TE & +.015 & +.015 / +.016 / +.015 & [+.013, +.017]$^{*}$ & 1.000 \\
+ECSSD & +.016 & +.015 / +.016 / +.016 & [+.012, +.019]$^{*}$ & 1.000 \\
+DUT-OMRON & +.021 & +.020 / +.022 / +.020 & [+.018, +.023]$^{*}$ & 1.000 \\
+PASCAL-S & +.014 & +.012 / +.016 / +.015 & [+.008, +.021]$^{*}$ & 1.000 \\
+HKU-IS & +.011 & +.010 / +.012 / +.011 & [+.009, +.013]$^{*}$ & 1.000 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Samba}} \\
+DUTS-TE & +.004 & +.004 / +.003 / +.004 & [+.002, +.004]$^{*}$ & 1.000 \\
+ECSSD & +.004 & +.004 / +.004 / +.004 & [+.003, +.005]$^{*}$ & 1.000 \\
+DUT-OMRON & +.003 & +.003 / +.002 / +.003 & [+.001, +.004]$^{*}$ & 1.000 \\
+PASCAL-S & +.0003 & +.001 / $-$.0002 / +.0000 & [$-$.002, +.003] & 0.566 \\
+HKU-IS & +.003 & +.003 / +.003 / +.003 & [+.003, +.004]$^{*}$ & 1.000 \\
+\botrule
+\end{tabular}
+\end{table}

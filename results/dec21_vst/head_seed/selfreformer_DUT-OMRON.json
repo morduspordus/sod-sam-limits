@@ -1,0 +1,55 @@
+{
+ "sod_model": "selfreformer",
+ "dataset": "DUT-OMRON",
+ "n": 5168,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.8070162933757078,
+ "fmax_runs": [
+  0.826610312077658,
+  0.8286172937442536,
+  0.8274105651950951
+ ],
+ "run_dirs": [
+  "output/selfreformer_hzp2_s0/DUT-OMRON/sod",
+  "output/selfreformer_hzp2_s1/DUT-OMRON/sod",
+  "output/selfreformer_hzp2_s2/DUT-OMRON/sod"
+ ],
+ "gain_runs": [
+  0.01959401870195021,
+  0.021601000368545842,
+  0.020394271819387355
+ ],
+ "gain_mean3": 0.020529763629961135,
+ "gain_runs_sd": 0.0010103278554816574,
+ "gain_runs_min": 0.01959401870195021,
+ "gain_runs_max": 0.021601000368545842,
+ "boot_nested": [
+  0.017873824452492627,
+  0.02335463923340424
+ ],
+ "nested_mean": 0.020534800397695178,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.0174047000758346,
+  0.021803905545740316
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.018369794723359697,
+  0.022769649225388534
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  654,
+  689,
+  657
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

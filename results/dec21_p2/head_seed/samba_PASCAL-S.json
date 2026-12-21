@@ -1,0 +1,55 @@
+{
+ "sod_model": "samba",
+ "dataset": "PASCAL-S",
+ "n": 849,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.894021591319582,
+ "fmax_runs": [
+  0.8950039540145721,
+  0.8938371956148357,
+  0.8940658031908234
+ ],
+ "run_dirs": [
+  "output/samba_hzp2_s0/PASCAL-S/sod",
+  "output/samba_hzp2_s1/PASCAL-S/sod",
+  "output/samba_hzp2_s2/PASCAL-S/sod"
+ ],
+ "gain_runs": [
+  0.0009823626949900799,
+  -0.00018439570474637623,
+  4.4211871241373046e-05
+ ],
+ "gain_mean3": 0.00028072628716169223,
+ "gain_runs_sd": 0.0006182924813892623,
+ "gain_runs_min": -0.00018439570474637623,
+ "gain_runs_max": 0.0009823626949900799,
+ "boot_nested": [
+  -0.002194107009485191,
+  0.002580251701113779
+ ],
+ "nested_mean": 0.00019243368350595658,
+ "nested_p_gt0": 0.5655,
+ "boot_first_run": [
+  -0.0010969964304325202,
+  0.0029644921033806977
+ ],
+ "first_p_gt0": 0.814,
+ "boot_mean3": [
+  -0.0018427659341312074,
+  0.0022637441211652586
+ ],
+ "mean3_p_gt0": 0.5815,
+ "drawn_run_counts": [
+  609,
+  702,
+  689
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

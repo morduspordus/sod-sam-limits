@@ -1,0 +1,66 @@
+{
+ "dataset": "DUTS-TE",
+ "n": 5019,
+ "fmax_sod": 0.9184156286583417,
+ "fmax_paper_vote": 0.9283249107658106,
+ "gain_paper": 0.009909282107468886,
+ "retuned_gains": [
+  0.009470564056413444,
+  0.009537502347953142,
+  0.009285685635527674,
+  0.009730554964962335,
+  0.009487871989969254,
+  0.0102153925279298,
+  0.009947794056050618,
+  0.007432547460527128,
+  0.010214292286767956,
+  0.00942193090213983,
+  0.009840553730954493,
+  0.009491023546372657,
+  0.009058921452099189,
+  0.008774049377590853,
+  0.009982763822387053,
+  0.009008166080925806,
+  0.00960950998950838,
+  0.009865209838035294,
+  0.010305028909523894
+ ],
+ "retuned": {
+  "min": 0.007432547460527128,
+  "max": 0.010305028909523894,
+  "mean": 0.00950944015661257,
+  "sd": 0.0006544209904828243
+ },
+ "boot_paper": [
+  0.009096187815073509,
+  0.010696906176341846
+ ],
+ "boot_nested": [
+  0.00737524217005196,
+  0.010765497363474404
+ ],
+ "nested_p_gt0": 1.0,
+ "params": [
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed1_rs1.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed3_rs3.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed4_rs4.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed5_rs5.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed6_rs6.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed7_rs7.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed8_rs8.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed9_rs9.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed10_rs10.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed11_rs11.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed12_rs12.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed13_rs13.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed14_rs14.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed15_rs15.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed16_rs16.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed17_rs17.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed18_rs18.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed19_rs19.json",
+  "results/tune2/vstpp_MSOD+MSRA-B1K+MSRA-B4K_mask_zoom_linear_paper_binary_all_seed20_rs20.json"
+ ],
+ "sod_model": "vstpp"
+}

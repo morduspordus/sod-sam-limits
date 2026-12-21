@@ -1,0 +1,55 @@
+{
+ "sod_model": "selfreformer",
+ "dataset": "HKU-IS",
+ "n": 4447,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.9361038456039178,
+ "fmax_runs": [
+  0.9463475544984088,
+  0.9479740169348129,
+  0.9473304105885814
+ ],
+ "run_dirs": [
+  "output/selfreformer_hzp2_s0/HKU-IS/sod",
+  "output/selfreformer_hzp2_s1/HKU-IS/sod",
+  "output/selfreformer_hzp2_s2/HKU-IS/sod"
+ ],
+ "gain_runs": [
+  0.010243708894491,
+  0.011870171330895074,
+  0.011226564984663567
+ ],
+ "gain_mean3": 0.011113481736683214,
+ "gain_runs_sd": 0.0008191067573819113,
+ "gain_runs_min": 0.010243708894491,
+ "gain_runs_max": 0.011870171330895074,
+ "boot_nested": [
+  0.00936448762416674,
+  0.012824181835486486
+ ],
+ "nested_mean": 0.011118356813788918,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.009098606521008815,
+  0.011413856065391546
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.00992439018621671,
+  0.012328404224204248
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  672,
+  667,
+  661
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

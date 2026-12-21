@@ -1,0 +1,55 @@
+{
+ "sod_model": "selfreformer",
+ "dataset": "DUTS-TE",
+ "n": 5019,
+ "b": 2000,
+ "rng": 0,
+ "fmax_sod": 0.9027455657953493,
+ "fmax_runs": [
+  0.9173362846695572,
+  0.9189341387373111,
+  0.917833442968313
+ ],
+ "run_dirs": [
+  "output/selfreformer_hzp2_s0/DUTS-TE/sod",
+  "output/selfreformer_hzp2_s1/DUTS-TE/sod",
+  "output/selfreformer_hzp2_s2/DUTS-TE/sod"
+ ],
+ "gain_runs": [
+  0.01459071887420793,
+  0.016188572941961854,
+  0.015087877172963782
+ ],
+ "gain_mean3": 0.01528905632971119,
+ "gain_runs_sd": 0.0008177036109077898,
+ "gain_runs_min": 0.01459071887420793,
+ "gain_runs_max": 0.016188572941961854,
+ "boot_nested": [
+  0.013434866218798493,
+  0.01733854967883549
+ ],
+ "nested_mean": 0.015287742476014738,
+ "nested_p_gt0": 1.0,
+ "boot_first_run": [
+  0.013067940246546419,
+  0.01603607135843048
+ ],
+ "first_p_gt0": 1.0,
+ "boot_mean3": [
+  0.013800683892260458,
+  0.016703904093798714
+ ],
+ "mean3_p_gt0": 1.0,
+ "drawn_run_counts": [
+  660,
+  667,
+  673
+ ],
+ "checks": {
+  "sod_vs_eval_final": 0.0,
+  "run0_vs_heads_json": 0.0,
+  "run1_vs_heads_json": 0.0,
+  "run2_vs_heads_json": 0.0
+ },
+ "table1_marks_ci_recomputed": null
+}

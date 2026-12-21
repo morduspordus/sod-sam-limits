@@ -1,0 +1,93 @@
+{
+ "model": [
+  "linear",
+  "paper",
+  "binary"
+ ],
+ "prompt": "null_perm",
+ "neg_prompt": null,
+ "sod_model2": null,
+ "lo_model": null,
+ "band": false,
+ "objective": "fmax",
+ "best_objective": 0.9253646117431723,
+ "params": {
+  "a": 38.02586301990341,
+  "b": 0.6978377267074107,
+  "d": 108.93018742557393,
+  "sigma": 33.49522751843468,
+  "lam": 42.067685196347256,
+  "c_neg": -22.60109518350852
+ },
+ "tune": {
+  "Fmax": 0.9250064291955653,
+  "MAE": 0.034414928155972586,
+  "E": 0.946813353241107,
+  "S": 0.9149703566167741,
+  "n": 5167
+ },
+ "test": {
+  "Fmax": 0.9250064291955653,
+  "MAE": 0.034414928155972586,
+  "E": 0.946813353241107,
+  "S": 0.9149703566167741,
+  "n": 5167
+ },
+ "test_per_dataset": {
+  "MSOD": {
+   "Fmax": 0.8188897696046399,
+   "MAE": 0.09298904650819298,
+   "E": 0.8185123238863259,
+   "S": 0.7853181059631612,
+   "n": 226
+  },
+  "MSRA-B1K": {
+   "Fmax": 0.9304720400167275,
+   "MAE": 0.03095615085714016,
+   "E": 0.9532332578509837,
+   "S": 0.9208201338690012,
+   "n": 991
+  },
+  "MSRA-B4K": {
+   "Fmax": 0.9297066683712034,
+   "MAE": 0.03193135791686908,
+   "E": 0.9525434563210546,
+   "S": 0.9209208070954471,
+   "n": 3950
+  }
+ },
+ "args": {
+  "sod_model": "vstpp",
+  "prompt": "null_perm",
+  "datasets": [
+   "MSOD",
+   "MSRA-B1K",
+   "MSRA-B4K"
+  ],
+  "unary": "linear",
+  "pairwise": "paper",
+  "output": "binary",
+  "band": false,
+  "bin_file": null,
+  "bin": null,
+  "limit": null,
+  "tune_half": "all",
+  "n_random": 300,
+  "rounds": 2,
+  "n_refine": 80,
+  "shrink": 0.3,
+  "seed": 0,
+  "workers": 46,
+  "init": [],
+  "neg_prompt": null,
+  "sod_model2": null,
+  "lo_model": null,
+  "resample": null,
+  "sod_float": null,
+  "float_eps": 1e-06,
+  "shard": false,
+  "mem_budget": 100.0,
+  "objective": "fmax"
+ },
+ "seconds": 2691.47296500206
+}
