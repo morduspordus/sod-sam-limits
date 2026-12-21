@@ -137,7 +137,12 @@ def sod_mask(s):
 
 def fval(m, g):
     m = m.astype(np.uint8) * 255 if m.dtype == bool else m
-    return float(metrics.f_curve(m, g).max())
+    c = metrics.f_curve(m, g)
+    if np.unique(m).size <= 2:
+        # a binary mask has one threshold: score its own labels (index 0 = threshold 255 of the min-max map), not
+        # the trivial threshold 0 that labels the whole image and can beat a nearly empty mask (Dec 20 review)
+        return float(c[0])
+    return float(c.max())
 
 
 def landscape_ids():
