@@ -21,6 +21,9 @@ neck, prompt encoder and mask decoder keep SAM 2's default (random) initializati
 mask decoder, plus the parts on the prompt's path that are no longer pretrained (neck, the prompt encoder's
 mask-embedding branch, no_mem_embed), at the decoder's learning rate. The saved state then also holds the neck, the
 whole prompt encoder (with its random Fourier position matrix) and no_mem_embed, so --eval-only rebuilds the model.
+Dec 20 review (does the adapted gain need the SOD map at all?): --image-only gives SAM the whole image with no mask
+prompt (prompt encoder's no-mask embedding, no zoom-in crop), so the decoder learns saliency from the image alone; the
+SOD model's map is read but unused, and the output is scored as before.
 --no-dyn-fallback switches off SAM 2's dynamic fallback of the single-mask output (in eval mode, an unstable output
 token 0 is replaced by the multimask token, 1-3, of highest predicted IoU): these tokens and the IoU head get no
 training signal, so for a decoder without SAM's pretraining they are untrained.
@@ -99,9 +102,12 @@ def soft_prompt(sod_c, device):
     return torch.from_numpy(m.astype(np.float32))[None, None].to(device)
 
 
+IMAGE_ONLY = False     # --image-only (set in main): no zoom-in crop and no mask prompt, so nothing of the SOD map
+
+
 def forward(runner, img, sod, grad_encoder=False):
     """Logits of SAM's single-mask output at the resolution of the (cropped) image, and the crop."""
-    crop = zoom_crop(sod)
+    crop = None if IMAGE_ONLY else zoom_crop(sod)
     if crop is not None:
         X0, Y0, X1, Y1 = crop
         img, sod = img[Y0:Y1, X0:X1], sod[Y0:Y1, X0:X1]
@@ -113,7 +119,8 @@ def forward(runner, img, sod, grad_encoder=False):
             set_image_grad(pred, np.ascontiguousarray(img))
         else:
             pred.set_image(np.ascontiguousarray(img))
-        sparse, dense = model.sam_prompt_encoder(points=None, boxes=None, masks=soft_prompt(sod, runner.device))
+        sparse, dense = model.sam_prompt_encoder(points=None, boxes=None,
+                                                 masks=None if IMAGE_ONLY else soft_prompt(sod, runner.device))
         high_res = [f[0].unsqueeze(0) for f in pred._features["high_res_feats"]]
         low, _, _, _ = model.sam_mask_decoder(
             image_embeddings=pred._features["image_embed"][0].unsqueeze(0),
@@ -194,7 +201,13 @@ def main():
                     help="calibrated position tensors of scripts/nonsam_pos_calib.py (else the least-squares fit)")
     ap.add_argument("--no-dyn-fallback", action="store_true",
                     help="always use the single-mask token 0 (no fallback to the multimask tokens in eval mode)")
+    ap.add_argument("--image-only", action="store_true",
+                    help="Dec 20 review: SAM sees only the image (whole image, no mask prompt); the SOD map is not used")
     args = ap.parse_args()
+    global IMAGE_ONLY
+    IMAGE_ONLY = args.image_only
+    assert not (args.image_only and args.init != "sam"), "--image-only is a SAM-pretrained run"
+    print(f"image only {IMAGE_ONLY}", flush=True)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     if args.init == "sam":

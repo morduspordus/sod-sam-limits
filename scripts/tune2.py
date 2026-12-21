@@ -27,6 +27,10 @@ Memory: every prepared image takes ~12 MB. By default each worker holds all imag
 whole candidates; when that would exceed --mem-budget GB (or with --shard), each worker holds only a
 1/workers shard of the images and returns sums of F curves per candidate (same candidates, same
 selection, ~1/workers of the memory).
+
+--objective bf (Dec 20 CVIU review: does tuning the vote for the outline change the outline conclusion?) maximizes the
+mean boundary F-measure (review_eval.boundary_scores, 3 px tolerance, the paper's BF) of the binary vote over the
+tuning images with a non-empty ground truth, instead of F^max; binary output only; the file name carries "_objbf".
 """
 import argparse
 import json
@@ -37,8 +41,10 @@ from multiprocessing import Pool
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 
+from review_eval import boundary_scores, contour, dist_to
 from sodsam import data, metrics, pipeline
 from sodsam.fusion2 import as_table_lin, fuse2, param_ranges, prepare
 
@@ -58,12 +64,21 @@ def split_keys(datasets, half, limit=None):
 MB_PER_IMAGE = 12
 
 
+def _obj(x, th):
+    """Per-image term of the objective: the F curve (F^max), or the 1-vector [BF] of the binary vote (--objective bf);
+    the objective is the maximum over thresholds of the mean term over the images with a non-empty ground truth."""
+    m = fuse2(x, *MODEL, th, BAND)
+    if OBJ == "fmax":
+        return metrics.f_curve(m, x["gt"])
+    return np.array([boundary_scores(m > 0, x["gt"].astype(bool), x["dG"])["bf"]])
+
+
 def _init(sod_model, datasets, prompt, model, neg_prompt=None, sod_model2=None, keys=None, band=False,
-          lo_model=None, sod_float=None, float_eps=1e-6):
+          lo_model=None, sod_float=None, float_eps=1e-6, objective="fmax"):
     """Prepared images of the datasets (only those in keys, if given) into the global X; the feature
     distances are loaded for a feat / both pairwise, the log-odds maps of lo_model for a logodds unary."""
-    global X, MODEL, BAND
-    MODEL, BAND = model, band
+    global X, MODEL, BAND, OBJ
+    MODEL, BAND, OBJ = model, band, objective
     X = {}
     for ds in datasets:
         scores = None if sod_model2 else pipeline.load_scores(sod_model, ds, prompt)
@@ -74,6 +89,8 @@ def _init(sod_model, datasets, prompt, model, neg_prompt=None, sod_model2=None, 
                 if model[1] in pipeline.FEAT_PAIRWISE:
                     inp["feat"] = pipeline.load_feat(ds, i)
                 X[ds, i] = prepare(inp)
+                if objective == "bf":
+                    X[ds, i]["dG"] = dist_to(contour(X[ds, i]["gt"].astype(bool)))
 
 
 def _init_kw(kw):
@@ -94,8 +111,8 @@ def _shard_worker(conn, init_args, keys):
         if kind == "curves":
             out = []
             for th in ths:
-                cs = [metrics.f_curve(fuse2(X[i], *MODEL, th, BAND), X[i]["gt"]) for i in ids if X[i]["gt"].any()]
-                out.append((np.sum(cs, axis=0) if cs else np.zeros(256), len(cs)))
+                cs = [_obj(X[i], th) for i in ids if X[i]["gt"].any()]
+                out.append((np.sum(cs, axis=0) if cs else np.zeros(256 if OBJ == "fmax" else 1), len(cs)))
             conn.send(out)
         else:
             conn.send([(i, metrics.image_scores(fuse2(X[i], *MODEL, ths[0], BAND), X[i]["gt"])) for i in ids])
@@ -139,7 +156,7 @@ class Shards:
 
 def _fmax(args):
     th, ids = args
-    curves = [metrics.f_curve(fuse2(X[i], *MODEL, th, BAND), X[i]["gt"]) for i in ids if X[i]["gt"].any()]
+    curves = [_obj(X[i], th) for i in ids if X[i]["gt"].any()]
     return float(np.mean(curves, axis=0).max())
 
 
@@ -186,9 +203,13 @@ def main():
     ap.add_argument("--shard", action="store_true", help="shard the images over the workers")
     ap.add_argument("--mem-budget", type=float, default=100.0,
                     help="GB; above this estimate the images are sharded automatically")
+    ap.add_argument("--objective", default="fmax", choices=["fmax", "bf"],
+                    help="fmax (the paper's) or bf: the mean boundary F-measure of the binary vote")
     args = ap.parse_args()
     if (args.bin_file is None) != (args.bin is None):
         ap.error("--bin-file and --bin go together")
+    if args.objective == "bf" and args.output != "binary":
+        ap.error("--objective bf needs --output binary")
     if (args.unary.split("+")[0] == pipeline.LOGODDS_UNARY) != (args.lo_model is not None):
         ap.error("--unary logodds and --lo-model go together")
 
@@ -236,7 +257,7 @@ def main():
     init_args = dict(sod_model=args.sod_model, datasets=args.datasets, prompt=args.prompt, model=model,
                      neg_prompt=args.neg_prompt, sod_model2=args.sod_model2, band=args.band,
                      lo_model=args.lo_model, keys=set(all_keys) if args.bin_file or args.limit else None,
-                     sod_float=args.sod_float, float_eps=args.float_eps)
+                     sod_float=args.sod_float, float_eps=args.float_eps, objective=args.objective)
     est_gb = len(all_keys) * MB_PER_IMAGE * args.workers / 1000
     shard = args.shard or est_gb > args.mem_budget
     print(f"{len(all_keys)} images, {args.workers} workers: "
@@ -285,8 +306,10 @@ def main():
     name += f"_rs{args.resample}" if args.resample is not None else ""
     name += f"_beta{metrics.BETA2:g}" if metrics.BETA2 != 0.3 else ""   # SODSAM_BETA2 runs never overwrite the paper's
     name += f"_float{args.float_eps:g}" if args.sod_float else ""        # Dec 17: vote logit of the unquantized map
+    name += "_objbf" if args.objective == "bf" else ""                   # Dec 20: tuned for the boundary F-measure
     out = {"model": model, "prompt": args.prompt, "neg_prompt": args.neg_prompt,
-           "sod_model2": args.sod_model2, "lo_model": args.lo_model, "band": args.band, "params": th,
+           "sod_model2": args.sod_model2, "lo_model": args.lo_model, "band": args.band, "objective": args.objective,
+           "best_objective": best_f, "params": th,
            **({"sod_float": args.sod_float, "float_eps": args.float_eps} if args.sod_float else {}),
            "tune": tune_m, "test": test_m,
            "test_per_dataset": test_per_ds, "args": vars(args), "seconds": time.time() - t0}

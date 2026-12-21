@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J sod_p2sam
 #SBATCH -p VISION -A vision_group -q vision --gres=gpu:visiongpu:1 --nice=100
-#SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208,watgpu1008
+#SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208
 #SBATCH -c 6 --mem=32G -t 1:59:00
 #SBATCH --array=0-1
 #SBATCH -o /u801/oveksler/sodsam/dec20_p2sam_%A_%a.log
