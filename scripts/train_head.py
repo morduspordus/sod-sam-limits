@@ -18,6 +18,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Dec 22: live_embed imports scripts/sam_embed.py; under python -I the script's own folder is not on sys.path
+sys.path.insert(1, str(Path(__file__).resolve().parent))
 import cv2
 import numpy as np
 import torch
