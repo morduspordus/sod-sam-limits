@@ -18,7 +18,7 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 RECENT = ("Samba", "VSCode-S", "VST++-B", "MDSAM")     # the four recent models, zoomed where they overlap
-INSET = ("DUTS-TE", "ECSSD", "PASCAL-S", "HKU-IS")
+INSET = ("DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS")   # Dec 21b review: DUT-OMRON too
 PARTC = ROOT / "archive" / "sod_sam_fusion_prompt" / "import" / "partc"
 # label, fuse_eval json, (paper table, block key; None for the main tables)
 MODELS = [
@@ -83,13 +83,13 @@ def main():
     markers = ["s", "D", "v", "^", "o", "P", "X"]
     # Okabe-Ito colours (Dec 18 review b: grey half-filled markers were hard to tell apart); recent models blue/green/
     # purple, earlier ones vermillion/orange/black; the paper's two models (Samba, SelfReformer) filled
-    colors = ["#0072B2", "#56B4E9", "#009E73", "#CC79A7", "#D55E00", "#E69F00", "#000000"]
+    colors = ["#0072B2", "#999999", "#009E73", "#CC79A7", "#D55E00", "#E69F00", "#000000"]   # Dec 21b: VSCode-S grey, not sky blue next to Samba
     # 2 x 3 grid at about the text width (6.7 in), so that 8-9 pt text stays legible in print; the 6th cell is the legend
     fig, grid = plt.subplots(2, 3, figsize=(6.7, 4.6))
     axes = grid.ravel()[:len(BENCH)]
     for j, (ax, b) in enumerate(zip(axes, BENCH)):
         for k, (name, (s, v)) in enumerate(models.items()):
-            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=46, edgecolors=colors[k], linewidths=1.3,
+            ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=62 if k in (0, 4) else 46, edgecolors=colors[k], linewidths=1.3,
                        facecolors=colors[k] if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
         ax.margins(x=0.12)                     # no marker cut at the panel edge (wider, Dec 13c)
@@ -128,7 +128,7 @@ def main():
         ins = ax.inset_axes(box)
         for k, (name, (s, v)) in enumerate(models.items()):
             if k in recent:
-                ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=36, edgecolors=colors[k], linewidths=1.1,
+                ins.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=50 if k in (0, 4) else 36, edgecolors=colors[k], linewidths=1.1,
                             facecolors=colors[k] if k in (0, 4) else "none", zorder=3)
         ins.set_xlim(min(xs) - 0.22 * dx - 0.001, max(xs) + 0.22 * dx + 0.001)
         ins.set_ylim(min(ys) - 0.3 * dy - 0.8, max(ys) + 0.3 * dy + 0.8)
