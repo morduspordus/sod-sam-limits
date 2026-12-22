@@ -102,7 +102,29 @@ def soft_prompt(sod_c, device):
     return torch.from_numpy(m.astype(np.float32))[None, None].to(device)
 
 
+def logit_prompt(sod_c, device):
+    """SamRunner.from_mask(mode="logit"): 2 * logit of the max-normalized map clipped to [0.01, 0.99], from the map
+    nearest-resized to 256 x 256 (normalized by the maximum of the full-size map, as from_mask); shape 1x1x256x256."""
+    m = np.array(Image.fromarray(sod_c.astype(np.uint8)).resize((MASK_SIZE, MASK_SIZE), Image.NEAREST))
+    s = np.clip(m.astype(np.float64) / (sod_c.max() + 1e-13), 0.01, 0.99)
+    return torch.from_numpy((2 * np.log(s / (1 - s))).astype(np.float32))[None, None].to(device)
+
+
 IMAGE_ONLY = False     # --image-only (set in main): no zoom-in crop and no mask prompt, so nothing of the SOD map
+# Dec 22 (CVIU review, adapted SAMs with the box prompt): "soft" is the paper's first prompt; "logit_box" is the box
+# prompt (run_sam.py mask_zoom_logit_box = SamRunner.from_zoom(mode="logit", box=True)): the logit encoding of the map
+# plus the box of the thresholded map in the crop's coordinates, embedded exactly as SAM2ImagePredictor.predict does.
+PROMPT = "soft"
+
+
+def prompt_points(pred, sod_c):
+    """The box of SamRunner.from_mask(box=True) as SAM2ImagePredictor._predict feeds it to the prompt encoder:
+    transformed by _prep_prompts (normalize_coords=True) and merged into points with labels 2, 3."""
+    box = np.asarray(sod_box(sod_c, 127.0), dtype=np.float32)
+    _, _, _, unnorm_box = pred._prep_prompts(None, None, box, None, True)
+    box_coords = unnorm_box.reshape(-1, 2, 2)
+    box_labels = torch.tensor([[2, 3]], dtype=torch.int, device=unnorm_box.device).repeat(box_coords.size(0), 1)
+    return box_coords, box_labels
 
 
 def forward(runner, img, sod, grad_encoder=False):
@@ -119,8 +141,13 @@ def forward(runner, img, sod, grad_encoder=False):
             set_image_grad(pred, np.ascontiguousarray(img))
         else:
             pred.set_image(np.ascontiguousarray(img))
-        sparse, dense = model.sam_prompt_encoder(points=None, boxes=None,
-                                                 masks=None if IMAGE_ONLY else soft_prompt(sod, runner.device))
+        if IMAGE_ONLY:
+            points, masks = None, None
+        elif PROMPT == "logit_box":
+            points, masks = prompt_points(pred, sod), logit_prompt(sod, runner.device)
+        else:
+            points, masks = None, soft_prompt(sod, runner.device)
+        sparse, dense = model.sam_prompt_encoder(points=points, boxes=None, masks=masks)
         high_res = [f[0].unsqueeze(0) for f in pred._features["high_res_feats"]]
         low, _, _, _ = model.sam_mask_decoder(
             image_embeddings=pred._features["image_embed"][0].unsqueeze(0),
@@ -203,11 +230,15 @@ def main():
                     help="always use the single-mask token 0 (no fallback to the multimask tokens in eval mode)")
     ap.add_argument("--image-only", action="store_true",
                     help="Dec 20 review: SAM sees only the image (whole image, no mask prompt); the SOD map is not used")
+    ap.add_argument("--prompt", choices=["soft", "logit_box"], default="soft",
+                    help="Dec 22: soft = the paper's first prompt; logit_box = the box prompt (mask_zoom_logit_box)")
     args = ap.parse_args()
-    global IMAGE_ONLY
+    global IMAGE_ONLY, PROMPT
     IMAGE_ONLY = args.image_only
+    PROMPT = args.prompt
     assert not (args.image_only and args.init != "sam"), "--image-only is a SAM-pretrained run"
-    print(f"image only {IMAGE_ONLY}", flush=True)
+    assert not (args.image_only and args.prompt != "soft"), "--image-only uses no prompt"
+    print(f"image only {IMAGE_ONLY}, prompt {PROMPT}", flush=True)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     if args.init == "sam":

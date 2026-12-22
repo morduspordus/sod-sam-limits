@@ -1,0 +1,134 @@
+{
+ "gain_03": {
+  "per_benchmark": {
+   "DUTS-TE": {
+    "D": 0.01850709581970843,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "ECSSD": {
+    "D": 0.013515552311595808,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "DUT-OMRON": {
+    "D": 0.016336130869896548,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "PASCAL-S": {
+    "D": 0.016031596731303322,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "HKU-IS": {
+    "D": 0.006892957510332051,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   }
+  },
+  "mean_over_benchmarks": {
+   "D": 0.014256666648567229,
+   "p": 0.02857142857142857
+  }
+ },
+ "share_03": {
+  "per_benchmark": {
+   "DUTS-TE": {
+    "D": 0.15965147575160027,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "ECSSD": {
+    "D": 0.345788089233686,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "DUT-OMRON": {
+    "D": 0.2606138610587957,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "PASCAL-S": {
+    "D": 0.25961523639163686,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "HKU-IS": {
+    "D": 0.10212935554713526,
+    "p": 0.11428571428571428,
+    "all_earlier_above": false
+   }
+  },
+  "mean_over_benchmarks": {
+   "D": 0.22555960359657076,
+   "p": 0.02857142857142857
+  }
+ },
+ "gain_p2": {
+  "per_benchmark": {
+   "DUTS-TE": {
+    "D": 0.009559624353517685,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "ECSSD": {
+    "D": 0.009191462311981155,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "DUT-OMRON": {
+    "D": 0.009454588146810263,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "PASCAL-S": {
+    "D": 0.007641862307451683,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "HKU-IS": {
+    "D": 0.005492580985408271,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   }
+  },
+  "mean_over_benchmarks": {
+   "D": 0.00826802362103381,
+   "p": 0.02857142857142857
+  }
+ },
+ "share_p2": {
+  "per_benchmark": {
+   "DUTS-TE": {
+    "D": 0.10296126638547382,
+    "p": 0.14285714285714285,
+    "all_earlier_above": false
+   },
+   "ECSSD": {
+    "D": 0.22131301927487146,
+    "p": 0.05714285714285714,
+    "all_earlier_above": false
+   },
+   "DUT-OMRON": {
+    "D": 0.19775654408947352,
+    "p": 0.05714285714285714,
+    "all_earlier_above": false
+   },
+   "PASCAL-S": {
+    "D": 0.22440636808650552,
+    "p": 0.02857142857142857,
+    "all_earlier_above": true
+   },
+   "HKU-IS": {
+    "D": 0.08960726517764506,
+    "p": 0.22857142857142856,
+    "all_earlier_above": false
+   }
+  },
+  "mean_over_benchmarks": {
+   "D": 0.16720889260279387,
+   "p": 0.08571428571428572
+  }
+ }
+}
