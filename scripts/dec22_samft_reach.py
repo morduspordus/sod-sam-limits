@@ -50,12 +50,14 @@ def _image(id_, tag, ds, ts, td):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--tags", nargs="+", default=TAGS)
+    ap.add_argument("--out", default="samft_reach.json")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     reach = json.loads((ROOT / "results" / "dec22_reach" / "reach.json").read_text())
     res = {}
     with Pool(args.workers) as pool:
-        for tag in TAGS:
+        for tag in args.tags:
             boot = json.loads((ROOT / "results" / "dec22_samft_p2" / f"{tag}_boot.json").read_text())
             res[tag] = {}
             for ds in data.EVAL_DATASETS:
@@ -84,8 +86,8 @@ def main():
     print("check ok: thresholds = reach.json, gains = samft_p2 boot F_diff")
     od = ROOT / "results" / "dec22_samft_reach"
     od.mkdir(parents=True, exist_ok=True)
-    (od / "samft_reach.json").write_text(json.dumps(res, indent=1))
-    print("wrote", od / "samft_reach.json")
+    (od / args.out).write_text(json.dumps(res, indent=1))
+    print("wrote", od / args.out)
 
 
 if __name__ == "__main__":

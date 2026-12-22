@@ -1,0 +1,37 @@
+{
+ "DUTS-TE": {
+  "slope_fmax": -0.14757246135162005,
+  "group_coef": 0.009089424118769063,
+  "p_group": 0.02857142857142857,
+  "earlier_are_weakest": true
+ },
+ "ECSSD": {
+  "slope_fmax": -0.4657122469132232,
+  "group_coef": 0.0021128181077110716,
+  "p_group": 0.11428571428571428,
+  "earlier_are_weakest": true
+ },
+ "DUT-OMRON": {
+  "slope_fmax": 0.023000495007269812,
+  "group_coef": 0.01752417571296839,
+  "p_group": 0.02857142857142857,
+  "earlier_are_weakest": true
+ },
+ "PASCAL-S": {
+  "slope_fmax": -0.18848846505428737,
+  "group_coef": 0.007229190984318759,
+  "p_group": 0.08571428571428572,
+  "earlier_are_weakest": true
+ },
+ "HKU-IS": {
+  "slope_fmax": -0.1391606135976312,
+  "group_coef": 0.0032027893580756587,
+  "p_group": 0.02857142857142857,
+  "earlier_are_weakest": true
+ },
+ "mean": {
+  "slope_fmax": -0.1425636568975731,
+  "group_coef": 0.00817854809488911,
+  "p_group": 0.02857142857142857
+ }
+}
