@@ -1,0 +1,203 @@
+{
+ "samba_samft_p2": {
+  "DUTS-TE": {
+   "n": 5019,
+   "samba_threshold": 243,
+   "decoder_threshold": 181,
+   "samba_F": 0.9312541878930554,
+   "decoder_F": 0.9366021408197637,
+   "gain": 0.00534795292670831,
+   "out_px_share": 0.047906081044664414,
+   "adds_images": 0.9424188085275952,
+   "F_binarized": 0.9366021408197637,
+   "F_inside_only": 0.934558705622005,
+   "gain_from_added": 0.002043435197758625
+  },
+  "ECSSD": {
+   "n": 1000,
+   "samba_threshold": 226,
+   "decoder_threshold": 151,
+   "samba_F": 0.9650848863623969,
+   "decoder_F": 0.9704641951198016,
+   "gain": 0.005379308757404777,
+   "out_px_share": 0.02386214106045398,
+   "adds_images": 0.745,
+   "F_binarized": 0.9704641951198016,
+   "F_inside_only": 0.9676082747423925,
+   "gain_from_added": 0.0028559203774091158
+  },
+  "DUT-OMRON": {
+   "n": 5168,
+   "samba_threshold": 246,
+   "decoder_threshold": 210,
+   "samba_F": 0.8623071236152392,
+   "decoder_F": 0.8722812040779013,
+   "gain": 0.009974080462662127,
+   "out_px_share": 0.050696913333777974,
+   "adds_images": 0.8494582043343654,
+   "F_binarized": 0.8722812040779013,
+   "F_inside_only": 0.8673998018626233,
+   "gain_from_added": 0.004881402215277997
+  },
+  "PASCAL-S": {
+   "n": 849,
+   "samba_threshold": 247,
+   "decoder_threshold": 178,
+   "samba_F": 0.894021591319582,
+   "decoder_F": 0.8987860627823081,
+   "gain": 0.004764471462726072,
+   "out_px_share": 0.054500749575425965,
+   "adds_images": 0.9163722025912838,
+   "F_binarized": 0.8987860627823081,
+   "F_inside_only": 0.8968159608430832,
+   "gain_from_added": 0.0019701019392248664
+  },
+  "HKU-IS": {
+   "n": 4447,
+   "samba_threshold": 236,
+   "decoder_threshold": 182,
+   "samba_F": 0.9519835767448848,
+   "decoder_F": 0.9536882217143465,
+   "gain": 0.001704644969461766,
+   "out_px_share": 0.030301194442019237,
+   "adds_images": 0.866876545986058,
+   "F_binarized": 0.9536882217143465,
+   "F_inside_only": 0.9524360419566499,
+   "gain_from_added": 0.0012521797576966476
+  }
+ },
+ "samba_oof_samft_p2": {
+  "DUTS-TE": {
+   "n": 5019,
+   "samba_threshold": 243,
+   "decoder_threshold": 213,
+   "samba_F": 0.9312541878930554,
+   "decoder_F": 0.9448887885935027,
+   "gain": 0.013634600700447308,
+   "out_px_share": 0.04767949118675913,
+   "adds_images": 0.9701135684399282,
+   "F_binarized": 0.9448887885935027,
+   "F_inside_only": 0.9392686482487222,
+   "gain_from_added": 0.005620140344780422
+  },
+  "ECSSD": {
+   "n": 1000,
+   "samba_threshold": 226,
+   "decoder_threshold": 193,
+   "samba_F": 0.9650848863623969,
+   "decoder_F": 0.9676977284494211,
+   "gain": 0.0026128420870242808,
+   "out_px_share": 0.02481094896643366,
+   "adds_images": 0.813,
+   "F_binarized": 0.9676977284494211,
+   "F_inside_only": 0.9661090161779611,
+   "gain_from_added": 0.0015887122714600688
+  },
+  "DUT-OMRON": {
+   "n": 5168,
+   "samba_threshold": 246,
+   "decoder_threshold": 216,
+   "samba_F": 0.8623071236152392,
+   "decoder_F": 0.8758536364700188,
+   "gain": 0.013546512854779591,
+   "out_px_share": 0.05772727542579268,
+   "adds_images": 0.9523993808049536,
+   "F_binarized": 0.8758536364700188,
+   "F_inside_only": 0.8695899585058154,
+   "gain_from_added": 0.006263677964203351
+  },
+  "PASCAL-S": {
+   "n": 849,
+   "samba_threshold": 247,
+   "decoder_threshold": 223,
+   "samba_F": 0.894021591319582,
+   "decoder_F": 0.8974443758059093,
+   "gain": 0.0034227844863272683,
+   "out_px_share": 0.053191367979686446,
+   "adds_images": 0.9528857479387515,
+   "F_binarized": 0.8974443758059093,
+   "F_inside_only": 0.8956892064928035,
+   "gain_from_added": 0.00175516931310582
+  },
+  "HKU-IS": {
+   "n": 4447,
+   "samba_threshold": 236,
+   "decoder_threshold": 209,
+   "samba_F": 0.9519835767448848,
+   "decoder_F": 0.9547395687208361,
+   "gain": 0.002755991975951333,
+   "out_px_share": 0.03648664019364791,
+   "adds_images": 0.9525522824375984,
+   "F_binarized": 0.9547395687208361,
+   "F_inside_only": 0.9531532484775974,
+   "gain_from_added": 0.0015863202432386814
+  }
+ },
+ "samba_oof_samft_lora_p2": {
+  "DUTS-TE": {
+   "n": 5019,
+   "samba_threshold": 243,
+   "decoder_threshold": 215,
+   "samba_F": 0.9312541878930554,
+   "decoder_F": 0.9487945229856692,
+   "gain": 0.01754033509261388,
+   "out_px_share": 0.04311345646687207,
+   "adds_images": 0.9661287108985854,
+   "F_binarized": 0.9487945229856692,
+   "F_inside_only": 0.9426339551550147,
+   "gain_from_added": 0.006160567830654551
+  },
+  "ECSSD": {
+   "n": 1000,
+   "samba_threshold": 226,
+   "decoder_threshold": 190,
+   "samba_F": 0.9650848863623969,
+   "decoder_F": 0.9665160436941479,
+   "gain": 0.0014311573317510318,
+   "out_px_share": 0.023089714852740358,
+   "adds_images": 0.831,
+   "F_binarized": 0.9665160436941479,
+   "F_inside_only": 0.9649264721673511,
+   "gain_from_added": 0.0015895715267968402
+  },
+  "DUT-OMRON": {
+   "n": 5168,
+   "samba_threshold": 246,
+   "decoder_threshold": 201,
+   "samba_F": 0.8623071236152392,
+   "decoder_F": 0.8760393433924555,
+   "gain": 0.013732219777216281,
+   "out_px_share": 0.05569149619960237,
+   "adds_images": 0.9578173374613003,
+   "F_binarized": 0.8760393433924555,
+   "F_inside_only": 0.8705025083118646,
+   "gain_from_added": 0.005536835080590885
+  },
+  "PASCAL-S": {
+   "n": 849,
+   "samba_threshold": 247,
+   "decoder_threshold": 217,
+   "samba_F": 0.894021591319582,
+   "decoder_F": 0.897511922386612,
+   "gain": 0.003490331067030006,
+   "out_px_share": 0.04948774642366407,
+   "adds_images": 0.9658421672555948,
+   "F_binarized": 0.897511922386612,
+   "F_inside_only": 0.8982767138024772,
+   "gain_from_added": -0.0007647914158651625
+  },
+  "HKU-IS": {
+   "n": 4447,
+   "samba_threshold": 236,
+   "decoder_threshold": 211,
+   "samba_F": 0.9519835767448848,
+   "decoder_F": 0.9564285893648136,
+   "gain": 0.004445012619928801,
+   "out_px_share": 0.03356002851423574,
+   "adds_images": 0.9581740499212953,
+   "F_binarized": 0.9564285893648136,
+   "F_inside_only": 0.9548908088717996,
+   "gain_from_added": 0.001537780493014007
+  }
+ }
+}
