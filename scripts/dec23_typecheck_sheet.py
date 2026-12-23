@@ -74,14 +74,41 @@ def main():
     (OUT / "key.json").write_text(json.dumps({"dataset": DS, "model": M, "threshold": thr, "n_other_total": len(other),
                                               "n_typed": len(types), "items": key}, indent=1))
     (OUT / "labels.csv").write_text("item,label\n" + "".join(f"{k},\n" for k in key))
-    cells = "".join(f'<figure><img src="data:image/jpeg;base64,{panel(v["id"], masks[v["id"]])}"><figcaption>{k}'
-                    f'</figcaption></figure>' for k, v in key.items())
+    btns = lambda k: "".join(f'<button data-k="{k}" data-v="{v}">{v}</button>' for v in ("S", "O", "B", "?"))  # noqa: E731
+    cells = "".join(f'<figure id="f{k}"><img src="data:image/jpeg;base64,{panel(v["id"], masks[v["id"]])}">'
+                    f'<figcaption>{k} {btns(k)}</figcaption></figure>' for k, v in key.items())
+    js = """<script>
+const KEY = 'typecheck_dec23_labels';
+let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+function show() {
+  document.querySelectorAll('button[data-k]').forEach(b => b.classList.toggle('on', L[b.dataset.k] === b.dataset.v));
+  document.querySelectorAll('figure').forEach(f => f.classList.toggle('done', !!L[f.id.slice(1)]));
+  document.getElementById('count').textContent = Object.keys(L).length;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  L[b.dataset.k] = b.dataset.v; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} show();
+});
+document.getElementById('dl').onclick = () => {
+  const items = [...document.querySelectorAll('figure')].map(f => f.id.slice(1));
+  const csv = 'item,label\\n' + items.map(k => k + ',' + (L[k] || '')).join('\\n') + '\\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+  a.download = 'labels.csv'; a.click();
+};
+show();
+</script>"""
     html = ("<!doctype html><meta charset='utf-8'><title>Error type check</title><style>body{font-family:sans-serif;"
-            "margin:16px}figure{display:inline-block;margin:6px;text-align:center}img{max-width:300px;max-height:300px}"
-            "figcaption{font-weight:bold}</style><h1>Error type check, DUT-OMRON, Samba (blind)</h1><p>Green: ground "
-            "truth. Red: Samba mask at its F<sup>max</sup> threshold. For each numbered panel, write in labels.csv: "
+            "margin:16px}figure{display:inline-block;margin:6px;text-align:center;padding:4px;border:3px solid "
+            "transparent}figure.done{border-color:#9c9}img{max-width:300px;max-height:300px;display:block}"
+            "figcaption{font-weight:bold;margin-top:4px}button{margin:0 2px;padding:3px 9px;font-size:14px}"
+            "button.on{background:#246;color:#fff}#bar{position:sticky;top:0;background:#fff;padding:8px 0;"
+            "border-bottom:1px solid #ccc;z-index:1}</style><h1>Error type check, DUT-OMRON, Samba (blind)</h1>"
+            "<p>Green: ground truth. Red: Samba mask at its F<sup>max</sup> threshold. For each numbered panel, click "
             "S = the red mask covers mostly the annotated object (possibly too much or too little of it); O = it lies "
-            "mostly on a different object or region; B = both, a substantial part on each; ? = cannot tell.</p>" + cells)
+            "mostly on a different object or region; B = both, a substantial part on each; ? = cannot tell. Labels are "
+            "kept in this browser as you go. When done, download labels.csv and save it over "
+            "results/dec23_typecheck/labels.csv.</p><div id='bar'><b><span id='count'>0</span> / 200 labelled</b> "
+            "<button id='dl'>Download labels.csv</button></div>" + cells + js)
     (OUT / "sheet.html").write_text(html, encoding="utf-8")
     print(f"{len(types)} images typed, {len(other)} other object; sheet of {len(key)} panels in {OUT}")
 
