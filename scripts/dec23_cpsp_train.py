@@ -160,6 +160,8 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--test-datasets", nargs="+", default=data.EVAL_DATASETS)
     ap.add_argument("--smoke", action="store_true", help="20 iterations and 5 test images per set (code test)")
+    ap.add_argument("--infer-only", action="store_true",
+                    help="no training: load results/cpsp/<tag>.pt and write the maps of the test sets not yet complete")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -168,11 +170,20 @@ def main():
         args.iters = 20
         _orig = data.list_ids
         data.list_ids = lambda name: _orig(name) if name == "DUTS-TR" else _orig(name)[:5]
-    model = build(args.init).to(dev)
-    model = train(args, model, dev)
     ck = ROOT / "results" / "cpsp"
-    ck.mkdir(parents=True, exist_ok=True)
-    torch.save(model.state_dict(), ck / f"{args.tag}.pt")
+    if args.infer_only:
+        model = RefinementModule()
+        model.load_state_dict(torch.load(ck / f"{args.tag}.pt", map_location="cpu"))
+        model = model.to(dev)
+        done = [d for d in args.test_datasets
+                if len(list(data.run_dir(args.tag, d, "sod").glob("*.png"))) == len(data.list_ids(d))]
+        args.test_datasets = [d for d in args.test_datasets if d not in done]
+        print(f"infer only; complete already: {done}; to do: {args.test_datasets}", flush=True)
+    else:
+        model = build(args.init).to(dev)
+        model = train(args, model, dev)
+        ck.mkdir(parents=True, exist_ok=True)
+        torch.save(model.state_dict(), ck / f"{args.tag}.pt")
     infer(args, model, dev)
     print("CPSP_DONE", flush=True)
 
