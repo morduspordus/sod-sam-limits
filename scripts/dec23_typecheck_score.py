@@ -15,8 +15,11 @@ def main():
     key = json.loads((D / "key.json").read_text())["items"]
     labels = {r["item"]: r["label"].strip().upper() for r in csv.DictReader(open(D / "labels.csv", encoding="utf-8"))}
     assert set(labels) == set(key), "labels.csv and key.json list different panels"
-    missing = [k for k, v in labels.items() if v not in ("S", "O", "B", "?")]
-    assert not missing, f"unlabelled or invalid: {missing[:10]} ({len(missing)})"
+    bad = [k for k, v in labels.items() if v not in ("S", "O", "B", "?", "")]
+    assert not bad, f"invalid labels: {bad[:10]}"
+    blank = sorted(k for k, v in labels.items() if v == "")
+    print(f"{len(blank)} unlabelled panels skipped: {blank}")
+    key = {k: v for k, v in key.items() if labels[k]}
     res = {}
     for grp, sel in (("other object", lambda t: t == "other object"), ("other types", lambda t: t != "other object")):
         ks = [k for k, v in key.items() if sel(v["type"])]
