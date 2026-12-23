@@ -34,6 +34,8 @@ from sodsam import data, metrics
 
 ROOT = Path(__file__).resolve().parents[1]
 TAG = "samba_obj"
+SOURCE = os.environ.get("DEGRADE_SOURCE", "sam")   # "sam": SAM's loose automatic masks; "color": colour regions
+TAGS = {"sam": "samba_obj", "color": "samba_col"}
 K = 3
 TUNE = ["MSOD", "MSRA-B1K", "MSRA-B4K"]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
@@ -49,6 +51,32 @@ def auto_masks(ds, id_, shape):
     return np.repeat(np.repeat(half, 2, axis=1), 2, axis=2)[:, :H, :W]
 
 
+def color_regions(ds, id_, shape):
+    """Dec 23 (review i, major 3): candidate regions that owe nothing to SAM. The image, at most 320 px on its longer
+    side, is clustered in Lab colour by k-means with k = 4, 8 and 16 (k-means++, 3 attempts, seeded by the id), and
+    every 8-connected component of a cluster with at least 0.1% of the image is a region, upsampled (nearest)."""
+    img = data.load_image(ds, id_)
+    H, W = shape
+    assert img.shape[:2] == (H, W), (ds, id_, img.shape, shape)
+    s = min(1.0, 320 / max(H, W))
+    small = cv2.resize(img, (max(1, round(W * s)), max(1, round(H * s))), interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(small, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
+    seed = int(hashlib.md5(f"col/{ds}/{id_}".encode()).hexdigest()[:7], 16)   # < 2^28 (cv2 takes a C int)
+    regions = []
+    for k in (4, 8, 16):
+        cv2.setRNGSeed(seed + k)
+        _, lab_ids, _ = cv2.kmeans(lab, k, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0), 3,
+                                   cv2.KMEANS_PP_CENTERS)
+        lbl = lab_ids.reshape(small.shape[:2])
+        for c in range(k):
+            n, cc = cv2.connectedComponents((lbl == c).astype(np.uint8), connectivity=8)
+            for j in range(1, n):
+                r = cc == j
+                if r.sum() >= 0.001 * r.size:
+                    regions.append(r)
+    return [cv2.resize(r.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST).astype(bool) for r in regions]
+
+
 def _image(id_, ds):
     gt = data.load_gt(ds, id_)
     m = data.read_png(data.run_dir("samba", ds, "sod") / f"{id_}.png")
@@ -60,7 +88,7 @@ def _image(id_, ds):
     u = float(rng.random())
     opts = {}
     if a > 0:
-        auto = auto_masks(ds, id_, gt.shape)
+        auto = auto_masks(ds, id_, gt.shape) if SOURCE == "sam" else color_regions(ds, id_, gt.shape)
         drop = [x for x in auto if x.any() and (x & fg).sum() >= 0.9 * x.sum() and 0.15 * a <= x.sum() <= 0.6 * a]
         if drop:
             opts["drop"] = drop[int(rng.integers(len(drop)))]
@@ -114,7 +142,7 @@ def degrade(pool, ds, dry, H):
     print(ds, json.dumps(res), flush=True)
     if dry:
         return res
-    out = data.run_dir(TAG, ds, "sod")
+    out = data.run_dir(TAGS[SOURCE], ds, "sod")
     assert not out.exists(), out
     out.mkdir(parents=True)
     for j, r in enumerate(recs):
@@ -135,7 +163,11 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--datasets", nargs="+", default=TUNE + BENCH)
     ap.add_argument("--dry", action="store_true", help="choose p per dataset and report, write nothing")
+    ap.add_argument("--source", choices=["sam", "color"], default="sam")
     args = ap.parse_args()
+    global SOURCE
+    SOURCE = args.source
+    os.environ["DEGRADE_SOURCE"] = SOURCE      # spawned workers (Windows) re-import the module and read it
     assert metrics.BETA2 == 0.3
     H = json.loads((ROOT / "results" / "dec18_headroom" / "headroom.json").read_text())
     od = ROOT / "results" / "dec23_degrade_samba"
@@ -145,7 +177,7 @@ def main():
         for ds in args.datasets:
             res[ds] = degrade(pool, ds, args.dry, H)
     if not args.dry:
-        f = od / "degrade.json"
+        f = od / ("degrade.json" if SOURCE == "sam" else "degrade_color.json")
         old = json.loads(f.read_text()) if f.exists() else {}
         old.update(res)
         f.write_text(json.dumps(old, indent=1))

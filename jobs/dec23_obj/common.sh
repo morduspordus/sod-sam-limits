@@ -11,7 +11,8 @@ echo "host $(hostname) python $PY"
 BENCH="DUTS-TE ECSSD DUT-OMRON PASCAL-S HKU-IS"
 TUNE="MSOD MSRA-B1K MSRA-B4K"
 P=mask_zoom
-SOD=samba_obj
+SOD=${SOD:-samba_obj}      # samba_col: the colour-region degradation (SRC=color)
+SRC=${SRC:-sam}
 UP=~/sodsam/up/dec23_obj
 mkdir -p $UP results/dec23_degrade_samba
 gpu_check() { nvidia-smi -L; $PY -c "import torch; assert torch.cuda.is_available(); torch.zeros(1).cuda()" || exit 4; }

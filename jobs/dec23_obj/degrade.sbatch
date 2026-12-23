@@ -9,16 +9,17 @@
 source ~/sodsam/code_dec18/jobs/dec23_obj/common.sh
 export CUDA_VISIBLE_DEVICES=-1
 echo "job $SLURM_JOB_ID host $(hostname) $(TZ=UTC date +%H:%M) UTC"
-for d in $TUNE $BENCH; do
+[ "$SRC" = sam ] && for d in $TUNE $BENCH; do
   t=$(n_ids $d); n=$(ls $SODSAM_OUT/sam_auto_loose/$d | grep -c "\.npz$" || true)
   echo "$d auto masks $n ids $t"
   [ "$n" = "$t" ] || { echo "count mismatch (auto masks)"; exit 5; }
 done
+echo "SOD=$SOD SRC=$SRC"
 [ -e $SODSAM_OUT/$SOD ] && { echo "exists $SODSAM_OUT/$SOD (not overwritten)"; exit 3; }
-$PY -I scripts/dec23_degrade_samba.py --workers 30
+$PY -I scripts/dec23_degrade_samba.py --workers 30 --source $SRC
 for d in $TUNE $BENCH; do
   t=$(n_ids $d); n=$(ls $SODSAM_OUT/$SOD/$d/sod | grep -c "\.png$" || true)
   echo "$SOD $d maps $n ids $t"; [ "$n" = "$t" ] || { echo "count mismatch"; exit 5; }
 done
-cp results/dec23_degrade_samba/degrade.json $UP/
+cp results/dec23_degrade_samba/degrade*.json $UP/
 echo "OBJDEG_DONE $(TZ=UTC date +%H:%M) UTC"

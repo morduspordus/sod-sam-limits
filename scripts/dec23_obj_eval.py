@@ -78,7 +78,8 @@ def main():
     model, params = tuple(tj["model"]), tj["params"]
     head = json.loads((ROOT / "results" / "dec18_headroom" / "headroom.json").read_text())
     ref = head.get(m)
-    deg = json.loads((OUT / "degrade.json").read_text()) if m == "samba_obj" else None
+    DEG = {"samba_obj": "degrade.json", "samba_col": "degrade_color.json"}   # Dec 23: colour-region degradation too
+    deg = json.loads((OUT / DEG[m]).read_text()) if m in DEG else None
     out = {"sod_model": m, "tune_json": Path(args.tune_json).name, "params": params, "tune_Fmax": tj["tune"]["Fmax"],
            "b": args.b, "datasets": {}}
     checked = []
