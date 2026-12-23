@@ -19,7 +19,10 @@ T=$SLURM_ARRAY_TASK_ID
 SETS="DUTS-TE ECSSD DUT-OMRON PASCAL-S HKU-IS HRSOD-TE-1k UHRSD-TE-1k"
 if [ "$T" -le 2 ]; then INIT=imagenet; SEED=$T; IT=30000; TAG=cpsp_oof_s$T
 else INIT=cascadepsp; SEED=0; IT=10000; TAG=cpsp_ft_oof_s0; fi
-X=""; [ "$SMOKE" = 1 ] && { X=--smoke; TAG=${TAG}_smoke; }
+X=""
+# SOFT=1 (Dec 23): the soft map as the coarse input, ImageNet initialization only (tasks 0-2), tags cpsp_soft_oof_s*
+if [ "$SOFT" = 1 ]; then [ "$T" -le 2 ] || { echo "SOFT=1 is for tasks 0-2"; exit 2; }; TAG=cpsp_soft_oof_s$T; X="--soft-input"; fi
+[ "$SMOKE" = 1 ] && { X="$X --smoke"; TAG=${TAG}_smoke; }
 [ -e $SODSAM_OUT/$TAG ] && { echo "exists $SODSAM_OUT/$TAG (not overwritten)"; exit 3; }
 $PY -I scripts/dec23_cpsp_train.py --init $INIT --seed $SEED --iters $IT --tag $TAG --workers 6 --test-datasets $SETS $X
 echo "CPSPJOB_DONE $(TZ=UTC date +%H:%M) UTC"
