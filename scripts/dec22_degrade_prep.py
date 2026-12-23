@@ -64,8 +64,13 @@ def main():
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     all_ids = data.list_ids("DUTS-TR")
-    order = sorted(all_ids)
-    odd_expected = set(order[1::2])        # approximately: make_folds used the full 10553 list (29 removed here)
+    fold = Path(os.path.expanduser("~/samba/Samba/rgb_dataset/DUTS-TR-A"))
+
+    def fold_ids(name):
+        return {Path(l.split()[0]).stem for l in (fold / name).read_text().splitlines() if l.strip()}
+
+    test_a, train_a = fold_ids("test.txt"), fold_ids("train.txt")   # make_folds.py: odd / even positions of 10553
+    assert len(test_a) + len(train_a) == 10553 and not test_a & train_a, (len(test_a), len(train_a))
     res = {"epochs": {}}
     with Pool(args.workers) as pool:
         dirs = {k: PRED / f"A_early_ep{k}_trA" / "DUTS-TR-A" / "Mamba" for k in args.epochs}
@@ -78,7 +83,8 @@ def main():
         assert all(s == set(ids) for s in id_sets), "the epochs predict different images"
         ep50 = {p.stem for p in FOLD_A_EP50.glob("*.png")}
         assert set(ids) == {i for i in all_ids if i in ep50}, "not the same images as fold A's epoch-50 maps"
-        assert len(set(ids) & odd_expected) > 0.95 * len(ids), "not the odd half"
+        assert set(ids) == {i for i in all_ids if i in test_a}, "not fold A's predicted (odd) half"
+        assert not set(ids) & train_a, "fold A trained on some of these images"
         same = pool.map(_same, ids, chunksize=32)
         assert all(same), f"samba_oof differs from fold A epoch 50 on {len(same) - sum(same)} images"
         print(f"{len(ids)} odd-half images; samba_oof = fold A epoch-50 maps on all of them", flush=True)

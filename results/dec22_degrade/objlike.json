@@ -1,0 +1,13 @@
+{
+ "target": 0.9266534523038897,
+ "clean": 0.9656725264607507,
+ "achieved": 0.9266314973400746,
+ "p": 0.23724465699134356,
+ "n": 5262,
+ "n_corrupted": 1112,
+ "drop": 349,
+ "add": 763,
+ "no_candidate_total": 663,
+ "no_candidate_in_chosen": 163,
+ "written_check": 0.9266314973400747
+}
