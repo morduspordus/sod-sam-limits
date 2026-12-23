@@ -55,7 +55,7 @@ def from_table(paper, table, key):
     blocks = tex.split("\\midrule")
     if isinstance(key, int):                          # main.tex: SelfReformer columns 0-4, Samba 5-9; SOD block first
         return (row_values(blocks[1], r"Fmax", key),
-                next(row_values(b, r"Fmax", key) for b in blocks if "Tuned" in b))
+                next(row_values(b, r"Fmax", key) for b in blocks[1:] if "{Tuned" in b))   # not the caption's "Tuned"
     block = next((b for b in blocks if f"{{{key}}}" in b), None)
     if block is None:
         return None
@@ -92,10 +92,10 @@ def main():
             ax.scatter(s[j], (v[j] - s[j]) * 1000, marker=markers[k], s=62 if k in (0, 4) else 46, edgecolors=colors[k], linewidths=1.3,
                        facecolors=colors[k] if k in (0, 4) else "none", label=name if j == 0 else None, zorder=3)
         ax.axhline(0, color="0.6", lw=0.8, zorder=1)
-        ax.margins(x=0.12)                     # no marker cut at the panel edge (wider, Dec 13c)
+        ax.margins(x=0.17)                     # no marker on the panel edge (wider, Dec 13c; Dec 23 review: U2-Netp)
         ax.set_title(b, fontsize=11.5)
         top = max((v[j] - s[j]) * 1000 for s, v in models.values())   # own y range per panel, so the recent models separate
-        ax.set_ylim(-0.08 * top - 0.5, 1.12 * top)
+        ax.set_ylim(-0.08 * top - 0.5, 1.2 * top)
         ax.tick_params(labelsize=9.5)
         ax.grid(alpha=0.25)
         if j >= 3 or j == 2:
