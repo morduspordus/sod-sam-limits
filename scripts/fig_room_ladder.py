@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 # (row label in tables/room.tex, tick label)
 RUNGS = [("tuned vote", "vote"), ("fusion head", "head"),
-         ("head, DUTS-TR, out-of-fold maps", "head\nDUTS-TR"), ("\\quad with SAM's image embedding", "+ SAM\nembedding"),
+         ("head, DUTS-TR, out-of-fold maps", "head, DUTS-TR\nout-of-fold"), ("\\quad with SAM's image embedding", "+ SAM\nembedding"),
          ("decoder, MSRA-B4K", "decoder\nMSRA-B4K"), ("decoder, DUTS-TR, out-of-fold maps", "decoder\nDUTS-TR"),
          ("decoder and LoRA, DUTS-TR, out-of-fold maps", "decoder+LoRA\nDUTS-TR"),
          ("best of Samba map and SAM's prompted masks", "oracle")]
