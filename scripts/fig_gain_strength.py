@@ -136,6 +136,7 @@ def main():
         ins.yaxis.set_major_locator(MaxNLocator(2, integer=True))
         ins.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:.3f}".rstrip("0")[1:]))   # .88, not .880 (labels touched)
         ins.tick_params(labelsize=8, length=2, pad=1)
+        ins.tick_params(axis="x", labelsize=6.5)      # Dec 23 review g: .88/.89 touched on PASCAL-S
         ind = ax.indicate_inset_zoom(ins, edgecolor="0.5", alpha=1.0, linewidth=0.7)
         for c in getattr(ind, "connectors", ind[1] if isinstance(ind, tuple) else []):   # single solid lines
             c.set_linestyle("-")
