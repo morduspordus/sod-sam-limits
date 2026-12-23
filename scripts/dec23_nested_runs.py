@@ -27,10 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DELTA = 0.002
 
 
-def _image(id_, ds, sod, runs):
+def _image(id_, ds, sod, runs, has_vote):
     gt = data.load_gt(ds, id_)
     f = lambda run, sub: metrics.f_curve(data.read_png(data.run_dir(run, ds, sub) / f"{id_}.png"), gt)  # noqa: E731
-    return np.stack([f(sod, "sod"), f(sod, "gc_zoom")] + [f(r, "sod") for r in runs])
+    c_sod = f(sod, "sod")
+    return np.stack([c_sod, f(sod, "gc_zoom") if has_vote else c_sod] + [f(r, "sod") for r in runs])
 
 
 def pct(a, lo, hi):
@@ -40,7 +41,9 @@ def pct(a, lo, hi):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sod", required=True)
-    ap.add_argument("--runs", nargs=3, required=True)
+    ap.add_argument("--runs", nargs="+", required=True, help="one or more runs; nested draws one per resample")
+    ap.add_argument("--datasets", nargs="+", default=data.EVAL_DATASETS,
+                    help="Dec 23: also held-out sets; without stored vote maps there, only the gain over the SOD map")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=8)
@@ -49,15 +52,18 @@ def main():
     head = json.loads((ROOT / "results" / "dec18_headroom" / "headroom.json").read_text())[args.sod]
     res = {"sod": args.sod, "runs": args.runs, "b": args.b, "delta": DELTA, "datasets": {}}
     with Pool(args.workers) as pool:
-        for ds in data.EVAL_DATASETS:
+        for ds in args.datasets:
             ids = data.list_ids(ds)
-            C = np.stack(pool.map(partial(_image, ds=ds, sod=args.sod, runs=args.runs), ids, chunksize=8))  # n x 5 x 256
+            has_vote = ds in data.EVAL_DATASETS
+            C = np.stack(pool.map(partial(_image, ds=ds, sod=args.sod, runs=args.runs, has_vote=has_vote), ids,
+                                  chunksize=8))                                          # n x (2 + runs) x 256
             F = C.mean(0).max(-1)
-            assert abs(F[0] - head[ds]["sod"]) < 1e-9 and abs(F[1] - head[ds]["vote"]) < 1e-9, (ds, F[:2])
+            if has_vote:
+                assert abs(F[0] - head[ds]["sod"]) < 1e-9 and abs(F[1] - head[ds]["vote"]) < 1e-9, (ds, F[:2])
             n = len(ids)
             rng = np.random.default_rng(0)
             idx = rng.integers(0, n, size=(args.b, n))
-            pick = rng.integers(0, 3, size=args.b)
+            pick = rng.integers(0, len(args.runs), size=args.b)
             g_sod, g_vote = [], []
             for i in range(args.b):
                 m = C[idx[i]].mean(0).max(-1)
@@ -68,12 +74,17 @@ def main():
             rec = {"n": n, "Fmax": {"sod": float(F[0]), "vote": float(F[1]), "runs": [float(x) for x in F[2:]]},
                    "gain_mean": float(F[2:].mean() - F[0]), "gain_nested95": pct(g_sod, 2.5, 97.5),
                    "vs_vote_mean": float(F[2:].mean() - F[1]), "vs_vote_nested95": pct(g_vote, 2.5, 97.5),
-                   "vs_vote_nested90": v90, "level_with_vote": bool(-DELTA < v90[0] and v90[1] < DELTA)}
+                   "vs_vote_nested90": v90, "level_with_vote": bool(-DELTA < v90[0] and v90[1] < DELTA),
+                   "has_vote": has_vote}
+            if not has_vote:                                         # the "vote" column is the SOD map there
+                for k in ("vs_vote_mean", "vs_vote_nested95", "vs_vote_nested90", "level_with_vote"):
+                    rec[k] = None
+                rec["Fmax"]["vote"] = None
             res["datasets"][ds] = rec
             print(f"{args.tag} {ds} gain {rec['gain_mean']:+.4f} nested [{rec['gain_nested95'][0]:+.4f}, "
-                  f"{rec['gain_nested95'][1]:+.4f}] | vs vote {rec['vs_vote_mean']:+.4f} 95% "
+                  f"{rec['gain_nested95'][1]:+.4f}]" + (f" | vs vote {rec['vs_vote_mean']:+.4f} 95% "
                   f"[{rec['vs_vote_nested95'][0]:+.4f}, {rec['vs_vote_nested95'][1]:+.4f}] 90% "
-                  f"[{v90[0]:+.4f}, {v90[1]:+.4f}] level {rec['level_with_vote']}", flush=True)
+                  f"[{v90[0]:+.4f}, {v90[1]:+.4f}] level {rec['level_with_vote']}" if has_vote else ""), flush=True)
     od = ROOT / "results" / "dec23_nested_runs"
     od.mkdir(parents=True, exist_ok=True)
     (od / f"{args.tag}.json").write_text(json.dumps(res, indent=1))
