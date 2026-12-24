@@ -40,7 +40,7 @@ ROWS = [
     ("interaction", "interaction"),
 ]
 L = [r"""\begin{table*}[t]
-\caption{The fusion head for Samba by training data and input ($\Fmax$ gain, means of three runs per cell, nested 95\% bootstrap intervals below, each resample drawing one run per cell). MSRA-B4K uses the released Samba's maps, DUTS-TR the out-of-fold maps. ``Embedding'' is the head with SAM's frozen image embedding minus the head without it, and the interaction is the DUTS-TR difference with the embedding minus that without it. $^{*}$, the interval excludes zero. The intervals are not corrected for the 45 comparisons, and they come from their own resamples, so they can differ by .001 from those of the same head in Table~\ref{tab:controls}.}
+\caption{The fusion head for Samba by training data and input ($\Fmax$ gain, means of three runs per cell, nested 95\% bootstrap intervals below, each resample drawing one run per cell). MSRA-B4K uses the released Samba's maps, DUTS-TR the out-of-fold maps, and every cell selects its epoch on MSOD and MSRA-B1K. ``Embedding'' is the head with SAM's frozen image embedding minus the head without it, and the interaction is the DUTS-TR difference with the embedding minus that without it. $^{*}$, the interval excludes zero. The 45 intervals are not corrected for multiple comparisons, and they come from their own resamples, so they can differ by .001 from those of the same head in Table~\ref{tab:controls}.}
 \label{tab:head2x2}
 \centering
 \footnotesize
