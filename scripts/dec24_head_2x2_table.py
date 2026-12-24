@@ -11,16 +11,19 @@ SETS = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 r = json.loads((ROOT / "results" / "dec24_head_2x2" / "head_2x2.json").read_text())["datasets"]
 
 
-def num(x):
+def num(x, bound=False):
     s = f"{x:+.3f}".replace("+0.", "+.").replace("-0.", "$-$.")
-    return ".000" if s in ("+.000", "$-$.000") else s
+    if s in ("+.000", "$-$.000"):
+        # an interval bound that rounds to zero gets four decimals, so its sign shows (as tables/bootstrap.tex)
+        return f"{x:+.4f}".replace("+0.", "+.").replace("-0.", "$-$.") if bound else ".000"
+    return s
 
 
 def cell(k, ds):
     v = r[ds][k]
     lo, hi = v["nested95"]
     star = "$^{*}$" if lo > 0 or hi < 0 else ""
-    return f"{num(v['mean'])}{star}", f"\\scriptsize[{num(lo)}, {num(hi)}]"
+    return f"{num(v['mean'])}{star}", f"\\scriptsize[{num(lo, True)}, {num(hi, True)}]"
 
 
 ROWS = [
@@ -37,7 +40,7 @@ ROWS = [
     ("interaction", "interaction"),
 ]
 L = [r"""\begin{table*}[t]
-\caption{The fusion head for Samba by training data and input ($\Fmax$ gain, means of three runs per cell, nested 95\% bootstrap intervals below, each resample drawing one run per cell). MSRA-B4K uses the released Samba's maps, DUTS-TR the out-of-fold maps. ``Embedding'' is the head with SAM's frozen image embedding minus the head without it, and the interaction is the DUTS-TR difference with the embedding minus that without it. $^{*}$, the interval excludes zero.}
+\caption{The fusion head for Samba by training data and input ($\Fmax$ gain, means of three runs per cell, nested 95\% bootstrap intervals below, each resample drawing one run per cell). MSRA-B4K uses the released Samba's maps, DUTS-TR the out-of-fold maps. ``Embedding'' is the head with SAM's frozen image embedding minus the head without it, and the interaction is the DUTS-TR difference with the embedding minus that without it. $^{*}$, the interval excludes zero. The intervals are not corrected for the 45 comparisons, and they come from their own resamples, so they can differ by .001 from those of the same head in Table~\ref{tab:controls}.}
 \label{tab:head2x2}
 \centering
 \footnotesize
