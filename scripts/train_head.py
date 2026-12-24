@@ -210,6 +210,9 @@ def main():
     ap.add_argument("--val-datasets", nargs="+", default=data.TUNE_DATASETS)
     ap.add_argument("--test-datasets", nargs="+", default=data.EVAL_DATASETS)
     ap.add_argument("--max-train", type=int, default=0, help="debug: use only this many training images")
+    ap.add_argument("--subset", type=int, default=0,
+                    help="> 0: train on a fixed random subset of this many training images (Dec 24 size control)")
+    ap.add_argument("--subset-seed", type=int, default=0)
     ap.add_argument("--tag", default=None, help="output model name (default <sod_model>_head)")
     ap.add_argument("--inputs", nargs="+", default=["rgb", "sod", "sam"], choices=list(GROUPS))
     ap.add_argument("--prompt", default="mask_soft", help="SAM prompt whose masks and probabilities are used")
@@ -251,6 +254,12 @@ def main():
     assert not args.embed_perm or (args.sam_embed and args.prompt == "null_perm"), "--embed-perm: --sam-embed --prompt null_perm"
     parts = [SodSamSet(args.sod_model, spec, args.size, True, chans, args.prompt, args.sam_embed, args.embed_perm)
              for spec in args.train_dataset]
+    if args.subset:            # Dec 24: the decoder's size control (finetune_sam_decoder.py --subset), same subset
+        assert len(parts) == 1, "--subset takes one training set"
+        srng = np.random.RandomState(args.subset_seed)
+        parts[0].ids = [parts[0].ids[j] for j in sorted(srng.choice(len(parts[0].ids), size=args.subset, replace=False))]
+        print(f"training subset: {len(parts[0].ids)} images (subset seed {args.subset_seed}), first "
+              f"{parts[0].ids[:3]}", flush=True)
     if args.max_train:
         for p in parts:
             p.ids = p.ids[:args.max_train]
