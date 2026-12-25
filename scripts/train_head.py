@@ -61,9 +61,17 @@ def split_spec(spec):
     return name, ids
 
 
+EMBED_SOURCE = "sam"      # Dec 25: "dinov2" reads scripts/dinov2_embed.py's cache (256 x 32 x 32) instead of SAM's
+
+
+def _embed_dir():
+    return {"sam": "sam_embed", "dinov2": "dinov2_embed"}[EMBED_SOURCE]
+
+
 def load_embed(dataset, id_, flip=False):
-    """SAM 2.1 image embedding (256 x 64 x 64, float32) cached by sam_embed.py; flip: that of the flipped image."""
-    p = data.OUT_ROOT / "sam_embed" / dataset / f"{id_}{'_f' if flip else ''}.npy"
+    """SAM 2.1 image embedding (256 x 64 x 64, float32) cached by sam_embed.py; flip: that of the flipped image.
+    With EMBED_SOURCE dinov2, the DINOv2 embedding (256 x 32 x 32) cached by dinov2_embed.py."""
+    p = data.OUT_ROOT / _embed_dir() / dataset / f"{id_}{'_f' if flip else ''}.npy"
     return np.load(p).astype(np.float32)
 
 
@@ -72,16 +80,22 @@ _LIVE_SAM = None
 
 def live_embed(dataset, id_):
     """Dec 16: the cached embedding if it exists, else computed now exactly as sam_embed.py computes and stores it
-    (same SamRunner, float16 rounding), so the test sets need no 36 GB cache. Main process only (predict_maps)."""
-    p = data.OUT_ROOT / "sam_embed" / dataset / f"{id_}.npy"
+    (same SamRunner, float16 rounding), so the test sets need no 36 GB cache. Main process only (predict_maps).
+    Dec 25: with EMBED_SOURCE dinov2, as dinov2_embed.py computes it."""
+    p = data.OUT_ROOT / _embed_dir() / dataset / f"{id_}.npy"
     if p.exists():
         return np.load(p).astype(np.float32)
     global _LIVE_SAM
     if _LIVE_SAM is None:
-        from sam_embed import embedding                 # scripts/sam_embed.py (sys.path[0] is scripts/)
-        from sodsam.sam_prompting import SamRunner
-        sam = SamRunner()
-        _LIVE_SAM = lambda img: embedding(sam, img)
+        if EMBED_SOURCE == "dinov2":
+            import dinov2_embed                          # scripts/dinov2_embed.py
+            model, pca = dinov2_embed.build(), dinov2_embed.load_pca()
+            _LIVE_SAM = lambda img: dinov2_embed.embedding(model, img, pca)
+        else:
+            from sam_embed import embedding                 # scripts/sam_embed.py (sys.path[0] is scripts/)
+            from sodsam.sam_prompting import SamRunner
+            sam = SamRunner()
+            _LIVE_SAM = lambda img: embedding(sam, img)
     return _LIVE_SAM(data.load_image(dataset, id_)).astype(np.float32)
 
 
@@ -230,7 +244,13 @@ def main():
     ap.add_argument("--eval-only", default=None,
                     help="path of a trained head (.pt): no training, only write and score the maps of "
                          "--val-datasets and --test-datasets with it (results/head/<tag>.json)")
+    ap.add_argument("--embed-source", choices=["sam", "dinov2"], default="sam",
+                    help="Dec 25: with --sam-embed, the embedding fed to the head: SAM 2.1's (default) or DINOv2's "
+                         "(scripts/dinov2_embed.py), as a control with a strong frozen feature that is not SAM's")
     args = ap.parse_args()
+    global EMBED_SOURCE
+    EMBED_SOURCE = args.embed_source
+    assert args.embed_source == "sam" or args.sam_embed, "--embed-source dinov2 needs --sam-embed"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)

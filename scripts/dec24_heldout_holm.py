@@ -167,6 +167,8 @@ def main():
     od = ROOT / "results" / "dec24_heldout_holm"
     od.mkdir(parents=True, exist_ok=True)
     name = "heldout_holm.json" if args.measure == "fmax" else f"heldout_holm_{args.measure}.json"
+    if args.b != 2000:
+        name = name.replace(".json", f"_b{args.b}.json")
     (od / name).write_text(json.dumps(res, indent=1))
     print("wrote", od / name, "tests", len(tests))
 

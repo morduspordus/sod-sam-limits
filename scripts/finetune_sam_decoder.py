@@ -219,7 +219,7 @@ def main():
                     help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
     ap.add_argument("--eval-only", action="store_true",
                     help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
-    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm"], default="sam",
+    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm", "sam_fresh_decoder"], default="sam",
                     help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L ported into SAM 2's Hiera, "
                          "the rest random (Dec 17); imagenet_hiera_timm: the ImageNet Hiera-L in its own timm code "
                          "(sodsam/timm_hiera_trunk.py) as the trunk, the rest random")
@@ -250,6 +250,21 @@ def main():
     rng = np.random.default_rng(args.seed)
     if args.init == "sam":
         runner = SamRunner()
+    elif args.init == "sam_fresh_decoder":
+        # Dec 25 (review dec25b r3 M3): SAM 2.1's pretrained image encoder, prompt encoder and neck, but the mask decoder
+        # re-initialized as SAM 2 builds it without a checkpoint (seeded), so the control separates SAM's pretrained
+        # encoder from its pretrained decoder
+        assert args.lora_rank > 0 and args.no_dyn_fallback, "the fresh-decoder control: --lora-rank, --no-dyn-fallback"
+        runner = SamRunner()
+        fresh = SamRunner(checkpoint=None).predictor.model.sam_mask_decoder.state_dict()
+        before = {k: v.clone() for k, v in runner.predictor.model.sam_mask_decoder.state_dict().items()}
+        runner.predictor.model.sam_mask_decoder.load_state_dict(fresh)
+        after = runner.predictor.model.sam_mask_decoder.state_dict()
+        n_changed = sum(int(not torch.equal(before[k], after[k])) for k in before)
+        assert n_changed > len(before) // 2, ("decoder not re-initialized", n_changed, len(before))
+        print(f"fresh mask decoder: {n_changed} of {len(before)} tensors re-initialized", flush=True)
+        del fresh, before
+        torch.cuda.empty_cache()
     elif args.init == "imagenet_hiera_timm":
         from sodsam.imagenet_hiera import DEFAULT_WEIGHTS
         from sodsam.timm_hiera_trunk import TimmHieraTrunk
@@ -293,7 +308,7 @@ def main():
     print(f"init {args.init}, dynamic multimask fallback {dec.dynamic_multimask_via_stability}", flush=True)
     lora = add_lora(model, args.lora_rank, args.lora_alpha) if args.lora_rank else []
     extra_mods, extra_par = {}, []
-    if args.init != "sam":     # not pretrained any more and on the prompt's path: trained too
+    if args.init not in ("sam", "sam_fresh_decoder"):     # not pretrained any more and on the prompt's path: trained too
         pe = model.sam_prompt_encoder
         extra_mods = {"neck": model.image_encoder.neck, "prompt_enc": pe,
                       "no_mem": torch.nn.ParameterList([model.no_mem_embed])}
