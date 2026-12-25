@@ -120,15 +120,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--b", type=int, default=2000)
+    ap.add_argument("--sets", nargs="+", default=HELDOUT, help="held-out sets (Dec 25: THUR15K via dec24_thur_run.py)")
+    ap.add_argument("--no-check", action="store_true", help="skip the check set and the adapters' check (done Dec 23)")
+    ap.add_argument("--out-name", default="heldout.json")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     res = {"b": args.b, "models": {}}
     with Pool(args.workers) as pool:
-        res["check_adapters"] = check_adapters(pool)
+        if not args.no_check:
+            res["check_adapters"] = check_adapters(pool)
         for m, runs in RUNS.items():
             votes = {suf: load_vote_model(m, p) for suf, p in PROMPTS.items()}
             res["models"][m] = {}
-            for ds in [CHK] + HELDOUT:
+            for ds in ([] if args.no_check else [CHK]) + args.sets:
                 ids = data.list_ids(ds)
                 scores = {suf: pipeline.load_scores(m, ds, p) for suf, p in PROMPTS.items()}
                 R = pool.map(partial(_image, m=m, ds=ds, votes=votes, scores=scores, runs=runs), ids, chunksize=4)
@@ -184,8 +188,8 @@ def main():
                               flush=True)
     od = ROOT / "results" / "dec23_heldout"
     od.mkdir(parents=True, exist_ok=True)
-    (od / "heldout.json").write_text(json.dumps(res, indent=1))
-    print("check ok on", CHK, "; wrote", od / "heldout.json")
+    (od / args.out_name).write_text(json.dumps(res, indent=1))
+    print("check", "skipped" if args.no_check else f"ok on {CHK}", "; wrote", od / args.out_name)
 
 
 if __name__ == "__main__":

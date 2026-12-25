@@ -39,11 +39,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--runs", type=int, default=3, help="runs per cell where available (dtr_emb has 3)")
+    ap.add_argument("--runs", type=int, default=3, help="runs per cell (3, or 5 with seeds 3-4)")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     cells = {"dtr": [f"samba_hz_oof_s{s}" for s in range(args.runs)],
-             "dtr_emb": [f"samba_hz_oof_emb_s{s}" for s in range(3)],
+             "dtr_emb": [f"samba_hz_oof_emb_s{s}" for s in range(args.runs)],
              "colreg": [f"samba_hz_oof_colreg_s{s}" for s in range(args.runs)]}
     head = json.loads((ROOT / "results" / "dec18_headroom" / "headroom.json").read_text())["samba"]
     runs = [r for c in cells.values() for r in c]
