@@ -10,6 +10,8 @@
 # the benchmarks, SOC-Val, the held-out sets, and the validation sets (for their thresholds); paired bootstrap against Samba.
 set -e
 source ~/sodsam/code_dec18/jobs/dec24_headctl/common.sh
+source ~/sodsam/code_dec18/jobs/dec25_twin.sh
+twin_lock
 S=$SLURM_ARRAY_TASK_ID
 TAG=samba_hz_oof_dino_s$S
 RUN="$PY scripts/dec24_thur_run.py"

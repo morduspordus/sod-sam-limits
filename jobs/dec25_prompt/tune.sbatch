@@ -10,6 +10,10 @@ set -e
 source ~/sodsam/code_dec18/jobs/dec24_headctl/common.sh
 export CUDA_VISIBLE_DEVICES=-1
 TUNE="MSOD MSRA-B1K MSRA-B4K"
+for d in $TUNE $BENCH; do   # the SAM twins end in any state (afterany), so check their outputs here
+  n=$(ls $SODSAM_OUT/samba/$d/sam_$P | grep -c "_1.png$"); m=$($PY -I -c "import sys; sys.path.insert(0,'.'); from sodsam import data; print(len(data.list_ids('$d')))")
+  [ "$n" -ge "$m" ] || { echo "SAM outputs incomplete: $P $d $n < $m"; exit 3; }
+done
 $PY scripts/tune2.py --sod-model samba --prompt $P --datasets $TUNE --unary linear --pairwise paper \
     --output binary --tune-half all --n-random 300 --rounds 2 --n-refine 80 --seed 0 --workers 8
 J=results/tune2/samba_MSOD+MSRA-B1K+MSRA-B4K_${P}_linear_paper_binary_all.json

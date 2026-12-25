@@ -10,6 +10,8 @@
 # (200 images, 1 epoch, reload must give the same F^max). Tasks 0-2: seeds, all eight epochs (--max-hours is a guard).
 set -e
 source ~/sodsam/code_dec18/jobs/dec24_headctl/common.sh
+source ~/sodsam/code_dec18/jobs/dec25_twin.sh
+twin_lock
 T=$SLURM_ARRAY_TASK_ID
 RUN="$PY scripts/dec24_thur_run.py"
 FD="--init sam_fresh_decoder --no-dyn-fallback --lora-rank 8 --lora-lr 1e-4"
@@ -22,6 +24,7 @@ if [ $T = 9 ]; then
   $PY -I -c "import json; a=json.load(open('results/samft/freshdec_smoke.json'))['test']['ECSSD']['Fmax']; b=json.load(open('results/samft/freshdec_smoke_reload.json'))['test']['ECSSD']['Fmax']; print(a, b); assert abs(a-b) < 1e-6; print('RELOAD_OK')"
   echo "FRESH_SMOKE_DONE $(TZ=UTC date +%H:%M) UTC"; exit 0
 fi
+$PY -I -c "import json; a=json.load(open('results/samft/freshdec_smoke.json'))['test']['ECSSD']['Fmax']; b=json.load(open('results/samft/freshdec_smoke_reload.json'))['test']['ECSSD']['Fmax']; assert abs(a-b) < 1e-6, (a, b); print('smoke reload ok', a, b)"
 S=$T; TAG=samba_oof_freshdec_lora_s$S
 $RUN scripts/finetune_sam_decoder.py $FD --sod-model samba_oof --train-dataset DUTS-TR --epochs 8 --lr 3e-4 --seed $S \
     --tag $TAG --max-hours 7.0 --test-datasets $BENCH SOC-Val HRSOD-TE-1k UHRSD-TE-1k THUR15K MSOD MSRA-B1K

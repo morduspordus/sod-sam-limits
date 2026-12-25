@@ -10,6 +10,8 @@
 # exists): 0 mask_zoom_binary, 1 mask_zoom_logit, 2 mask_zoom_signed, 3 mask_zoom_pts.
 set -e
 source ~/sodsam/code_dec18/jobs/dec24_headctl/common.sh
+source ~/sodsam/code_dec18/jobs/dec25_twin.sh
+twin_lock
 P=(mask_zoom_binary mask_zoom_logit mask_zoom_signed mask_zoom_pts); P=${P[$SLURM_ARRAY_TASK_ID]}
 $PY -I scripts/run_sam.py --sod-model samba --prompt $P --save-probs --datasets MSOD MSRA-B1K MSRA-B4K $BENCH
 for d in MSOD MSRA-B1K MSRA-B4K $BENCH; do
