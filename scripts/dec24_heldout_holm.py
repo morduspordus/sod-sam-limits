@@ -1,0 +1,128 @@
+"""Dec 24 (review dec24e M3): one confirmatory family on the held-out benchmarks, every rung of Table 5 (configs)
+against the paper's tuned vote for Samba, with Holm's correction over the whole family.
+
+Rungs (F^max differences to the vote, mask_zoom prompt): the head trained on our images (first run, the others were not
+kept), SAM's most confident mask with the box prompt (conf_p2), the DUTS-TR out-of-fold heads without and with SAM's
+image embedding, the DUTS-TR head with the SAM-free colour-region stand-ins (colreg, scripts/dec24_colreg.py), and the
+DUTS-TR adapted SAMs (decoder, decoder with LoRA). Three-run groups are nested (each resample draws one run per group).
+Also, outside the family, colreg against the two SAM heads (oof - colreg, oofemb - colreg): does the DUTS-TR head
+need SAM's masks, or do any image-specific regions do?
+
+Paired bootstrap over images, 2000 resamples, rng(0) per dataset, as scripts/dec24_heldout_paired.py; two-sided p =
+min(1, 2 min(#{d <= 0}, #{d >= 0}) + 1) / (B + 1)); Holm over the family (rungs x datasets) at .05.
+Checks: on the datasets of results/dec23_heldout/heldout.json every stored F^max is reproduced (1e-9).
+
+  python -I scripts/dec24_heldout_holm.py --datasets HRSOD-TE-1k UHRSD-TE-1k THUR15K --workers 30
+"""
+import argparse
+import json
+import sys
+from functools import partial
+from multiprocessing import Pool
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np
+
+import dec23_heldout_eval as E  # noqa: E402
+from sodsam import data, metrics, pipeline  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+M = "samba"
+GROUPS = ["oof", "oofemb", "colreg", "dec", "lora"]
+FAMILY = ["head", "conf_p2", "oof", "oofemb", "colreg", "dec", "lora"]
+EXTRA = [("oof", "colreg"), ("oofemb", "colreg")]
+
+
+def register(names):
+    for n in names:
+        if n not in data.DATASETS:
+            data.DATASETS[n] = (f"{n}/images", f"{n}/masks")
+
+
+def holm(ps):
+    order = np.argsort(ps)
+    m, adj, run = len(ps), np.empty(len(ps)), 0.0
+    for r, i in enumerate(order):
+        run = max(run, min(1.0, (m - r) * ps[i]))
+        adj[i] = run
+    return adj
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--datasets", nargs="+", required=True)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--b", type=int, default=2000)
+    args = ap.parse_args()
+    assert metrics.BETA2 == 0.3
+    register(args.datasets)
+    ref = json.loads((ROOT / "results" / "dec23_heldout" / "heldout.json").read_text())["models"][M]
+    runs = dict(E.RUNS[M])
+    runs["colreg"] = [f"samba_hz_oof_colreg_s{s}_ho" for s in range(3)]
+    votes = {suf: E.load_vote_model(M, p) for suf, p in E.PROMPTS.items()}
+    res = {"b": args.b, "family": FAMILY, "datasets": {}}
+    tests = []
+    with Pool(args.workers) as pool:
+        for ds in args.datasets:
+            ids = data.list_ids(ds)
+            scores = {suf: pipeline.load_scores(M, ds, p) for suf, p in E.PROMPTS.items()}
+            R = pool.map(partial(E._image, m=M, ds=ds, votes=votes, scores=scores, runs=runs), ids, chunksize=4)
+            keys = [k for k in R[0] if not k.startswith("chk_")]
+            C = {k: np.stack([r[k] for r in R]) for k in keys}
+            F = {k: float(C[k].mean(0).max()) for k in keys}
+            if ds in ref:
+                for k, v in ref[ds]["Fmax"].items():
+                    assert abs(F[k] - v) < 1e-9, (ds, k, F[k], v)
+            n = len(ids)
+
+            def mean_of(name, Fd):
+                if name in GROUPS:
+                    return float(np.mean([Fd[f"{name}_{j}"] for j in range(3)]))
+                return Fd["head_0" if name == "head" else name]
+
+            pairs = [(a, "vote") for a in FAMILY] + EXTRA
+            point = {f"{a}-{b}": mean_of(a, F) - mean_of(b, F) for a, b in pairs}
+            rng = np.random.default_rng(0)
+            boot = {k: [] for k in point}
+            for _ in range(args.b):
+                w = np.bincount(rng.integers(0, n, size=n), minlength=n) / n
+                Fb = {k: float((w @ C[k]).max()) for k in keys}
+                pick = {g: int(rng.integers(0, 3)) for g in GROUPS}
+
+                def val(name):
+                    if name in GROUPS:
+                        return Fb[f"{name}_{pick[name]}"]
+                    return Fb["head_0" if name == "head" else name]
+
+                for a, b in pairs:
+                    boot[f"{a}-{b}"].append(val(a) - val(b))
+            rec = {"n": n, "Fmax": {"sod": F["sod"], "vote": F["vote"],
+                                    **{g: mean_of(g, F) for g in FAMILY}}}
+            for k, v in point.items():
+                d = np.array(boot[k])
+                p = min(1.0, (2 * min((d <= 0).sum(), (d >= 0).sum()) + 1) / (args.b + 1))
+                lo, hi = np.percentile(d, [2.5, 97.5])
+                rec[k] = {"mean": v, "ci": [float(lo), float(hi)], "p": float(p)}
+                if k.split("-")[0] in FAMILY and k.endswith("-vote"):
+                    tests.append((ds, k, p))
+            res["datasets"][ds] = rec
+            print(ds, n, " | ".join(f"{k} {rec[k]['mean']:+.4f} [{rec[k]['ci'][0]:+.4f}, {rec[k]['ci'][1]:+.4f}] "
+                                    f"p={rec[k]['p']:.4f}" for k in point), flush=True)
+    adj = holm(np.array([t[2] for t in tests]))
+    for (ds, k, _), a in zip(tests, adj):
+        res["datasets"][ds][k]["p_holm"] = float(a)
+        res["datasets"][ds][k]["holm_sig"] = bool(a < .05)
+    res["n_tests"] = len(tests)
+    for ds in args.datasets:
+        print(ds, " ".join(f"{k}:{'*' if res['datasets'][ds][k]['holm_sig'] else '-'}({res['datasets'][ds][k]['p_holm']:.4f})"
+                           for k in res["datasets"][ds] if isinstance(res["datasets"][ds][k], dict) and "p_holm" in res["datasets"][ds][k]))
+    od = ROOT / "results" / "dec24_heldout_holm"
+    od.mkdir(parents=True, exist_ok=True)
+    (od / "heldout_holm.json").write_text(json.dumps(res, indent=1))
+    print("wrote", od / "heldout_holm.json", "tests", len(tests))
+
+
+if __name__ == "__main__":
+    main()

@@ -232,10 +232,17 @@ def main():
                     help="Dec 20 review: SAM sees only the image (whole image, no mask prompt); the SOD map is not used")
     ap.add_argument("--prompt", choices=["soft", "logit_box"], default="soft",
                     help="Dec 22: soft = the paper's first prompt; logit_box = the box prompt (mask_zoom_logit_box)")
+    ap.add_argument("--image-size", type=int, default=1024,
+                    help="Dec 24 (reviews dec24f): SAM 2's input size for the non-SAM control (imagenet_hiera_timm only): "
+                         "the model is built with model.image_size = this, the predictor's feature sizes and the mask "
+                         "prompt (image_size / 4) follow it; 1024 = SAM 2.1 as released")
     args = ap.parse_args()
-    global IMAGE_ONLY, PROMPT
+    global IMAGE_ONLY, PROMPT, MASK_SIZE
     IMAGE_ONLY = args.image_only
     PROMPT = args.prompt
+    assert args.image_size == 1024 or args.init == "imagenet_hiera_timm", "--image-size is for the non-SAM control"
+    assert args.image_size % 32 == 0, "the trunk downsamples by 32"
+    MASK_SIZE = args.image_size // 4
     assert not (args.image_only and args.init != "sam"), "--image-only is a SAM-pretrained run"
     assert not (args.image_only and args.prompt != "soft"), "--image-only uses no prompt"
     print(f"image only {IMAGE_ONLY}, prompt {PROMPT}", flush=True)
@@ -247,7 +254,21 @@ def main():
         from sodsam.imagenet_hiera import DEFAULT_WEIGHTS
         from sodsam.timm_hiera_trunk import TimmHieraTrunk
         assert args.lora_rank > 0 and args.no_dyn_fallback, "the LoRA control: --lora-rank, --no-dyn-fallback"
-        runner = SamRunner(checkpoint=None)
+        if args.image_size == 1024:
+            runner = SamRunner(checkpoint=None)
+        else:                       # SamRunner as built, but with SAM 2's model at another input size
+            from sam2.build_sam import build_sam2
+            from sam2.sam2_image_predictor import SAM2ImagePredictor
+            from sodsam.sam_prompting import SAM2_CFG
+            runner = SamRunner.__new__(SamRunner)
+            runner.device = "cuda"
+            runner.predictor = SAM2ImagePredictor(build_sam2(SAM2_CFG, None, device=runner.device,
+                                                             hydra_overrides_extra=[f"++model.image_size={args.image_size}"]))
+            s = args.image_size
+            runner.predictor._bb_feat_sizes = [(s // 4, s // 4), (s // 8, s // 8), (s // 16, s // 16)]
+            assert runner.predictor.model.image_size == s and runner.predictor.model.sam_image_embedding_size == s // 16
+            assert runner.predictor._transforms.resolution == s, runner.predictor._transforms.resolution
+            print(f"SAM 2 built at image_size {s}, mask prompt {MASK_SIZE}", flush=True)
         m = runner.predictor.model
         m.image_encoder.trunk = TimmHieraTrunk(args.hiera_weights or DEFAULT_WEIGHTS, img_size=m.image_size).to(
             runner.device)
