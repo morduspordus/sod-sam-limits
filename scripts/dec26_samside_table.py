@@ -17,7 +17,8 @@ DS = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
 M = json.loads((ROOT / "results" / "dec26_measures" / "measures.json").read_text())["models"]["samba"]["datasets"]
 TUNE = ROOT / "results" / "dec25_prompt"
 VARIANTS = [("mask_zoom_logit_box_it2", r"box prompt, two rounds of mask feedback"),
-            ("mask_zoom_logit_box_hq", r"box prompt, HQ-SAM~2")]
+            ("mask_zoom_logit_box_hq", r"box prompt, HQ-SAM~2"),
+            ("mask_zoom_logit_box_unc", r"box prompt, uncertainty points")]          # Dec 27, review dec26c item 2
 
 
 def num(x, star):
@@ -48,9 +49,11 @@ for p, name in VARIANTS:
         assert abs(vote - (M[d]["rows"]["vote"]["Fmax"] + b["F_diff"])) < 1e-9, (p, d)
     rows.append((name, g, o))
 body = [r"\begin{table}[t]",
-        r"\caption{SAM-side refinements of the box prompt for the vote with Samba: two rounds of iterative mask "
-        r"feedback (SAM's highest-scoring low-resolution mask fed back as its mask input, with the same box) and "
-        r"HQ-SAM~2~\cite{ke2023hqsam} in place of SAM~2.1. Each vote is retuned with the paper's search on the 5167 "
+        r"\caption{SAM-side refinements of the box prompt for the vote with Samba, two rounds of iterative mask "
+        r"feedback (SAM's highest-scoring low-resolution mask fed back as its mask input, with the same box), "
+        r"HQ-SAM~2~\cite{ke2023hqsam} in place of SAM~2.1, and uncertainty-driven points added to the box (positive "
+        r"points in the map's confident object components, negative points in its confident background inside the box, "
+        r"none where the map is uncertain). Each vote is retuned with the paper's search on the 5167 "
         r"tuning images and is binary, so its $\Fmax$ is its $F$ at any threshold. Upper block, gain over the Samba "
         r"map; lower block, difference to our vote. $^{*}$, the paired 95\% bootstrap interval over images excludes "
         r"zero.}",

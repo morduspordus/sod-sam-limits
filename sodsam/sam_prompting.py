@@ -84,8 +84,8 @@ class SamRunner:
         else:
             raise ValueError(mode)
         kw = {}
-        if pts:
-            coords, labels = sod_points(sod_map, threshold)
+        if pts:   # True: sod_points; "unc" (Dec 27): sod_points_unc
+            coords, labels = (sod_points_unc if pts == "unc" else sod_points)(sod_map, threshold)
             if len(labels):
                 kw = {"point_coords": coords, "point_labels": labels}
         if box:
@@ -230,6 +230,57 @@ def sod_points(sod_map, threshold=127.0):
             y, x = np.unravel_index(np.argmax(d), d.shape)
             coords.append((x, y))
             labels.append(lab)
+    return np.asarray(coords, dtype=np.float32).reshape(-1, 2), np.asarray(labels, dtype=np.int32)
+
+
+def _interior_points(region, k, min_dist=3.0):
+    """Up to k points (x, y) of a binary region, each at the maximum of the region's distance transform (the image
+    border counts as outside), the next after removing a disk of that radius around the last; a point is kept only
+    when it lies at least min_dist pixels inside the region."""
+    import cv2
+    region = region.astype(np.uint8).copy()
+    pts = []
+    for _ in range(k):
+        if not region.any():
+            break
+        d = cv2.distanceTransform(np.pad(region, 1), cv2.DIST_L2, 5)[1:-1, 1:-1]
+        y, x = np.unravel_index(np.argmax(d), d.shape)
+        r = float(d[y, x])
+        if r < min_dist:
+            break
+        pts.append((int(x), int(y)))
+        cv2.circle(region, (int(x), int(y)), int(np.ceil(r)), 0, -1)
+    return pts
+
+
+def sod_points_unc(sod_map, threshold=127.0, hi=0.9, lo=0.1, max_pos=3, max_neg=2):
+    """Dec 27 (review dec26c r3 M1): an uncertainty-aware point prompt from the SOD map alone. With s the
+    max-normalized map: positive points at the interior-most pixel of each of the up to max_pos largest connected
+    components (8-connected) of the confident object region s >= hi, each component holding at least 5% of the
+    largest one's area; negative points inside the confident background s < lo within the box of the thresholded map
+    (sod_box(sod_map, threshold)), up to max_neg, each at the pixel farthest from the region's border
+    (_interior_points). No point lies where the map is uncertain (lo <= s < hi). Returns coords (K,2) xy float32 and
+    labels (K,) int32, as sod_points."""
+    import cv2
+    s = sod_map.astype(np.float64) / (sod_map.max() + 1e-13)
+    coords, labels = [], []
+    conf = (s >= hi).astype(np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(conf, connectivity=8)
+    if n > 1:
+        areas = stats[1:, cv2.CC_STAT_AREA]
+        order = np.argsort(areas)[::-1][:max_pos]
+        for j in order:
+            if areas[j] < 0.05 * areas[order[0]]:
+                break
+            p = _interior_points(lab == j + 1, 1, min_dist=1.0)
+            coords += p
+            labels += [1] * len(p)
+    x0, y0, x1, y1 = sod_box(sod_map, threshold)
+    bg = np.zeros_like(conf)
+    bg[y0:y1 + 1, x0:x1 + 1] = (s[y0:y1 + 1, x0:x1 + 1] < lo)
+    p = _interior_points(bg, max_neg)
+    coords += p
+    labels += [0] * len(p)
     return np.asarray(coords, dtype=np.float32).reshape(-1, 2), np.asarray(labels, dtype=np.int32)
 
 

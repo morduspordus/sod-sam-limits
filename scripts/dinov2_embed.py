@@ -29,23 +29,61 @@ MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
-def build(device="cuda"):
+def build(device="cuda", size=SIZE):
     import timm
-    m = timm.create_model("vit_large_patch14_dinov2.lvd142m", pretrained=True, img_size=SIZE,
+    m = timm.create_model("vit_large_patch14_dinov2.lvd142m", pretrained=True, img_size=size,
                           pretrained_cfg_overlay=dict(file=WEIGHTS), num_classes=0)
-    assert m.patch_embed.grid_size == (GRID, GRID), m.patch_embed.grid_size
+    assert m.patch_embed.grid_size == (size // 14, size // 14), m.patch_embed.grid_size
     return m.eval().to(device)
 
 
 @torch.no_grad()
 def tokens(model, img, device="cuda"):
-    """img: H x W x 3 uint8 RGB -> GRID*GRID x 1024 float32 patch tokens."""
+    """img: H x W x 3 uint8 RGB -> g*g x 1024 float32 patch tokens, at the model's input size (g = size / 14)."""
     import cv2
-    x = cv2.resize(img, (SIZE, SIZE), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
+    size = model.patch_embed.img_size[0]
+    g = size // 14
+    x = cv2.resize(img, (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
     x = torch.from_numpy(((x - MEAN) / STD).transpose(2, 0, 1))[None].to(device)
     f = model.forward_features(x)[0, model.num_prefix_tokens:]
-    assert f.shape[0] == GRID * GRID, f.shape
+    assert f.shape[0] == g * g, f.shape
     return f.float().cpu().numpy()
+
+
+# Dec 27 (reviews dec26c r2, r3): the full DINOv2 feature, all 1024 channels of the last block at 896 pixels, whose
+# 64 x 64 patch grid matches SAM's embedding, without PCA (the head's 1x1 convolution learns the projection). 8 MB per
+# image in float16, so the cache lives on node-local disk (DINOV2_FULL_DIR).
+SIZE_FULL, GRID_FULL, DIM_FULL = 896, 64, 1024
+
+
+def full_dir():
+    return Path(os.environ.get("DINOV2_FULL_DIR", str(data.OUT_ROOT / "dinov2_full")))
+
+
+def embedding_full(model, img):
+    """DIM_FULL x GRID_FULL x GRID_FULL float16"""
+    assert model.patch_embed.img_size[0] == SIZE_FULL
+    return tokens(model, img).T.reshape(DIM_FULL, GRID_FULL, GRID_FULL).astype(np.float16)
+
+
+def embed_full(datasets, flip):
+    model = build(size=SIZE_FULL)
+    for ds in datasets:
+        d = full_dir() / ds
+        d.mkdir(parents=True, exist_ok=True)
+        ids = data.list_ids(ds)
+        done = 0
+        for i in ids:
+            img = data.load_image(ds, i)
+            for f in ([False, True] if flip else [False]):
+                p = d / f"{i}{'_f' if f else ''}.npy"
+                if p.exists():
+                    continue
+                np.save(p, embedding_full(model, img[:, ::-1].copy() if f else img))
+                done += 1
+        n = len(list(d.glob("*.npy")))
+        assert n >= len(ids) * (2 if flip else 1), (ds, n)
+        print(f"{ds}: {done} new, {n} stored in {d}", flush=True)
 
 
 def load_pca():
@@ -105,9 +143,14 @@ def embed(datasets, flip):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["fit-pca", "embed"])
+    ap.add_argument("mode", choices=["fit-pca", "embed", "embed-full"])
     ap.add_argument("--n", type=int, default=600)
     ap.add_argument("--datasets", nargs="+", default=[])
     ap.add_argument("--flip", action="store_true")
     a = ap.parse_args()
-    fit_pca(a.n) if a.mode == "fit-pca" else embed(a.datasets, a.flip)
+    if a.mode == "fit-pca":
+        fit_pca(a.n)
+    elif a.mode == "embed":
+        embed(a.datasets, a.flip)
+    else:
+        embed_full(a.datasets, a.flip)

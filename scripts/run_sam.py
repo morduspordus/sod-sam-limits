@@ -47,7 +47,8 @@ def main():
                              "mask_comp", "mask_erode", "mask_dilate", "box_mask", "mask_flip", "mask_inv",
                              "mask_zoom", "mask_zoom1", "box_thr", "box_mask1",
                              "mask_zoom_binary", "mask_zoom_logit", "mask_zoom_signed", "mask_zoom_pts",
-                             "mask_zoom_box", "mask_zoom_logit_box", "mask_zoom_logit_box_it2"],
+                             "mask_zoom_box", "mask_zoom_logit_box", "mask_zoom_logit_box_it2",
+                             "mask_zoom_logit_box_unc"],
                     help="several prompts share one image encoding per image")
     ap.add_argument("--suffix", default="", help="appended to the output subdir, e.g. _hq for another SAM")
     ap.add_argument("--save-probs", action="store_true",
@@ -118,6 +119,8 @@ def main():
                     masks, sc, probs = sam.from_zoom(img, sod, multimask=False)
                 elif p == "mask_zoom_pts":       # the paper's soft zoom prompt plus a positive and a negative point
                     masks, sc, probs = sam.from_zoom(img, sod, mode="soft", pts=True)
+                elif p == "mask_zoom_logit_box_unc":   # Dec 27: the box prompt + points from the map's confident regions
+                    masks, sc, probs = sam.from_zoom(img, sod, mode="logit", box=True, pts="unc")
                 elif p == "mask_zoom_logit_box_it2":   # Dec 26: the box prompt + two rounds of mask feedback
                     masks, sc, probs = sam.from_zoom(img, sod, mode="logit", box=True, iters=2)
                 elif p in ("mask_zoom_box", "mask_zoom_logit_box"):   # Dec 18: + the box, in the crop's coordinates

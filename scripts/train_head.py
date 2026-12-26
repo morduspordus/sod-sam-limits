@@ -64,14 +64,23 @@ def split_spec(spec):
 EMBED_SOURCE = "sam"      # Dec 25: "dinov2" reads scripts/dinov2_embed.py's cache (256 x 32 x 32) instead of SAM's
 
 
-def _embed_dir():
-    return {"sam": "sam_embed", "dinov2": "dinov2_embed"}[EMBED_SOURCE]
+def _embed_root():
+    """Dec 27: "dinov2full" (scripts/dinov2_embed.py embed-full, 1024 x 64 x 64) is cached where DINOV2_FULL_DIR
+    points (node-local disk: 8 MB per image), the others under the output root."""
+    if EMBED_SOURCE == "dinov2full":
+        import dinov2_embed                          # scripts/dinov2_embed.py
+        return dinov2_embed.full_dir()
+    return data.OUT_ROOT / {"sam": "sam_embed", "dinov2": "dinov2_embed"}[EMBED_SOURCE]
+
+
+EMBED_DIM = {"sam": 256, "dinov2": 256, "dinov2full": 1024}
 
 
 def load_embed(dataset, id_, flip=False):
     """SAM 2.1 image embedding (256 x 64 x 64, float32) cached by sam_embed.py; flip: that of the flipped image.
-    With EMBED_SOURCE dinov2, the DINOv2 embedding (256 x 32 x 32) cached by dinov2_embed.py."""
-    p = data.OUT_ROOT / _embed_dir() / dataset / f"{id_}{'_f' if flip else ''}.npy"
+    With EMBED_SOURCE dinov2, the DINOv2 embedding (256 x 32 x 32) cached by dinov2_embed.py; dinov2full (Dec 27),
+    all 1024 channels of DINOv2 at 896 pixels (1024 x 64 x 64)."""
+    p = _embed_root() / dataset / f"{id_}{'_f' if flip else ''}.npy"
     return np.load(p).astype(np.float32)
 
 
@@ -82,12 +91,16 @@ def live_embed(dataset, id_):
     """Dec 16: the cached embedding if it exists, else computed now exactly as sam_embed.py computes and stores it
     (same SamRunner, float16 rounding), so the test sets need no 36 GB cache. Main process only (predict_maps).
     Dec 25: with EMBED_SOURCE dinov2, as dinov2_embed.py computes it."""
-    p = data.OUT_ROOT / _embed_dir() / dataset / f"{id_}.npy"
+    p = _embed_root() / dataset / f"{id_}.npy"
     if p.exists():
         return np.load(p).astype(np.float32)
     global _LIVE_SAM
     if _LIVE_SAM is None:
-        if EMBED_SOURCE == "dinov2":
+        if EMBED_SOURCE == "dinov2full":
+            import dinov2_embed
+            model = dinov2_embed.build(size=dinov2_embed.SIZE_FULL)
+            _LIVE_SAM = lambda img: dinov2_embed.embedding_full(model, img)
+        elif EMBED_SOURCE == "dinov2":
             import dinov2_embed                          # scripts/dinov2_embed.py
             model, pca = dinov2_embed.build(), dinov2_embed.load_pca()
             _LIVE_SAM = lambda img: dinov2_embed.embedding(model, img, pca)
@@ -244,7 +257,7 @@ def main():
     ap.add_argument("--eval-only", default=None,
                     help="path of a trained head (.pt): no training, only write and score the maps of "
                          "--val-datasets and --test-datasets with it (results/head/<tag>.json)")
-    ap.add_argument("--embed-source", choices=["sam", "dinov2"], default="sam",
+    ap.add_argument("--embed-source", choices=["sam", "dinov2", "dinov2full"], default="sam",
                     help="Dec 25: with --sam-embed, the embedding fed to the head: SAM 2.1's (default) or DINOv2's "
                          "(scripts/dinov2_embed.py), as a control with a strong frozen feature that is not SAM's")
     args = ap.parse_args()
@@ -259,7 +272,7 @@ def main():
     tag = args.tag or f"{args.sod_model}_head"
     ckpt_dir = Path(__file__).resolve().parents[1] / "results" / "head"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    emb = 256 if args.sam_embed else 0
+    emb = EMBED_DIM[EMBED_SOURCE] if args.sam_embed else 0
     if args.eval_only:
         net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb).to(device)
         net.load_state_dict(torch.load(args.eval_only, map_location=device))   # strict: architecture must match
