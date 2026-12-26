@@ -27,6 +27,15 @@ def cell(v):
     return s + ("$^{*}$" if sig else "")
 
 
+def num(x):
+    s = f"{x:+.3f}"
+    return ("$-$" if s[0] == "-" else "$+$") + s[2:] if abs(x) >= 5e-4 else ".000"
+
+
+def ci(v):
+    return r"{\scriptsize [" + num(v["ci"][0]) + ", " + num(v["ci"][1]) + "]}"
+
+
 rows = []
 for meas, title in (("fmax", r"$\Fmax$"), ("ftune", "validation thresholds")):
     rows.append(r"\multicolumn{9}{@{}l}{\emph{Gain over the Samba map, " + title + r"}} \\")
@@ -35,6 +44,7 @@ for meas, title in (("fmax", r"$\Fmax$"), ("ftune", "validation thresholds")):
     rows.append(r"\multicolumn{9}{@{}l}{\emph{Paired differences, " + title + r"}} \\")
     for k, name in DIFFS:
         rows.append(name + " & " + " & ".join(cell(d[s][meas][k]) for s in SETS) + r" \\")
+        rows.append(r"\quad {\scriptsize 95\% interval} & " + " & ".join(ci(d[s][meas][k]) for s in SETS) + r" \\")
     if meas == "fmax":
         rows.append(r"\midrule")
 cap = (r"The DINOv2 and re-initialized decoder controls for Samba (Sect.~\ref{sec:suppl_ctrl}), on the five benchmarks "
@@ -42,7 +52,9 @@ cap = (r"The DINOv2 and re-initialized decoder controls for Samba (Sect.~\ref{se
        r"DINOv2's, SAM's, or no image embedding, and SAM adapted on the same data with LoRA and either its pretrained "
        r"or a re-initialized mask decoder, or with its pretrained decoder alone. Means of three runs each, scored by "
        r"$\Fmax$ and at each map's validation threshold (Sect.~\ref{sec:suppl_heldout}). $^{*}$, the 95\% bootstrap "
-       r"interval over images, nested over runs (2000 resamples), excludes zero. Not corrected for multiple comparisons.")
+       r"interval over images, nested over runs (2000 resamples), excludes zero. Below each paired difference, its 95\% interval (bounds rounded to .001). Of the differences "
+       r"between DINOv2's and SAM's embedding and between the re-initialized and SAM's decoder, only the first on "
+       r"HKU-IS under $\Fmax$ lies within $\pm .002$ ([$-$.0017, $+$.0016]). Not corrected for multiple comparisons.")
 body = "\n".join([r"\begin{table*}[t]", r"\caption{" + cap + "}", r"\label{tab:suppl_ctrl}", r"\centering", r"\footnotesize",
                   r"\setlength{\tabcolsep}{2pt}",
                   r"\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}l" + "c" * 8 + "@{}}", r"\toprule",
