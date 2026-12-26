@@ -51,18 +51,21 @@ def main():
                 ys.append(m * 1000)
                 lo.append((m - a) * 1000)
                 hi.append((c - m) * 1000)
-            ax.errorbar(xs, ys, yerr=[lo, hi], fmt=MARKERS[j], color=COLORS[j], ms=4.5, capsize=1.5, lw=0.8,
+            ax.errorbar(xs, ys, yerr=[lo, hi], fmt=MARKERS[j], color=COLORS[j], ms=4.5, capsize=0, elinewidth=1.0,
                         label=b if not p2 else None)
         ax.axhline(0, color="0.5", lw=0.7)
         ax.axvline(1.5, color="0.75", lw=0.7, ls="--")
         ax.set_ylabel("gain in $F$ (val.), $\\times 10^{-3}$", fontsize=8)
-        ax.text(0.01, 0.95, title, transform=ax.transAxes, fontsize=8, va="top")
+        ax.text(-0.45, 0.80, title, transform=ax.get_xaxis_transform(), fontsize=8, va="top", fontweight="bold")
         ax.tick_params(labelsize=7)
         ax.grid(axis="y", color="0.92", lw=0.6)
     axes[1].set_xticks(range(len(RUNGS)))
     axes[1].set_xticklabels([t for _, t in RUNGS], fontsize=7)
-    axes[0].text(0.75, 0.95, "first protocol | second protocol", transform=axes[0].transAxes, fontsize=7, va="top",
-                 ha="center", color="0.4")
+    for ax in axes:
+        ax.text(0.5, 0.97, "frozen probes,\nour tuning images", transform=ax.get_xaxis_transform(), fontsize=6.5,
+                va="top", ha="center", color="0.4")
+        ax.text(4.0, 0.97, "fusions with a frozen SAM and adapted SAMs, trained on DUTS-TR or MSRA-B4K",
+                transform=ax.get_xaxis_transform(), fontsize=6.5, va="top", ha="center", color="0.4")
     axes[0].legend(fontsize=7, ncol=5, loc="upper center", bbox_to_anchor=(0.5, 1.22), frameon=False)
     fig.tight_layout()
     fig.savefig(args.out, bbox_inches="tight")
