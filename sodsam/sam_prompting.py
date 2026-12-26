@@ -45,7 +45,20 @@ class SamRunner:
         # the predictor thresholds logits at mask_threshold = 0 when return_logits=False
         return logits > 0, np.asarray(scores, dtype=np.float64), 1 / (1 + np.exp(-logits))
 
-    def from_mask(self, sod_map, mode="soft", threshold=127.0, multimask=True, pts=False, box=False):
+    def _predict_iter(self, iters, **kw):
+        """Dec 26 (review dec26 r3 M1, iterative mask feedback as in SAM's interactive training): predict, then `iters`
+        times feed the low-resolution logits (256 x 256) of the mask with the highest predicted IoU back as the mask
+        prompt, with the same points and box. Returns what _predict returns for the last round."""
+        kw = dict(kw)
+        for _ in range(iters):
+            with torch.inference_mode(), torch.autocast(self.device, dtype=torch.bfloat16):
+                _, scores, low = self.predictor.predict(return_logits=True, **kw)
+            low = np.asarray(low, dtype=np.float32)
+            assert low.ndim == 3 and low.shape[1:] == (self.MASK_SIZE, self.MASK_SIZE), low.shape
+            kw["mask_input"] = low[int(np.argmax(scores))][None]
+        return self._predict(**kw)
+
+    def from_mask(self, sod_map, mode="soft", threshold=127.0, multimask=True, pts=False, box=False, iters=0):
         """Three masks (3,H,W bool), scores and probabilities for an SOD map prompt; call set_image first.
 
         mode: soft (the 0..255 map as logits, original script), binary (thresholded map as +-10),
@@ -77,6 +90,8 @@ class SamRunner:
                 kw = {"point_coords": coords, "point_labels": labels}
         if box:
             kw["box"] = np.asarray(sod_box(sod_map, threshold), dtype=np.float32)
+        if iters:
+            return self._predict_iter(iters, mask_input=prompt[None], multimask_output=multimask, **kw)
         return self._predict(mask_input=prompt[None], multimask_output=multimask, **kw)
 
     def from_mask_and_box(self, sod_map, threshold=127.0, multimask=True):
@@ -149,7 +164,7 @@ class SamRunner:
         return self.from_mask(f(sod_map.astype(np.uint8), kernel), "soft")
 
     def from_zoom(self, img, sod_map, threshold=127.0, margin=0.25, max_frac=0.3, multimask=True,
-                  mode="soft", pts=False, box=False):
+                  mode="soft", pts=False, box=False, iters=0):
         """Zoom-in prompting: the image is cropped to the box of the thresholded SOD map enlarged by
         `margin` of its size, encoded again, prompted with the soft map of the crop, and the masks are
         pasted back (background outside the crop). Falls back to the soft prompt on the whole image
@@ -162,13 +177,14 @@ class SamRunner:
         bw, bh = x1 - x0 + 1, y1 - y0 + 1
         if bw * bh > max_frac * h * w or min(bw, bh) < 8:
             self.set_image(img)
-            return self.from_mask(sod_map, mode, threshold, multimask=multimask, pts=pts, box=box)
+            return self.from_mask(sod_map, mode, threshold, multimask=multimask, pts=pts, box=box, iters=iters)
         mx, my = int(margin * bw), int(margin * bh)
         X0, Y0, X1, Y1 = max(0, x0 - mx), max(0, y0 - my), min(w, x1 + 1 + mx), min(h, y1 + 1 + my)
         self.set_image(np.ascontiguousarray(img[Y0:Y1, X0:X1]))
         if box:   # the crop holds every pixel of the thresholded mask, hence its maximum: the same box, shifted
             assert sod_box(sod_map[Y0:Y1, X0:X1], threshold) == [x0 - X0, y0 - Y0, x1 - X0, y1 - Y0]
-        mk, sc, pr = self.from_mask(sod_map[Y0:Y1, X0:X1], mode, threshold, multimask=multimask, pts=pts, box=box)
+        mk, sc, pr = self.from_mask(sod_map[Y0:Y1, X0:X1], mode, threshold, multimask=multimask, pts=pts, box=box,
+                                    iters=iters)
         masks, probs = np.zeros((len(mk), h, w), bool), np.zeros((len(mk), h, w), np.float32)
         masks[:, Y0:Y1, X0:X1], probs[:, Y0:Y1, X0:X1] = mk, pr
         return masks, sc, probs

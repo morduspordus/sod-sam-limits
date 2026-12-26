@@ -219,7 +219,8 @@ def main():
                     help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
     ap.add_argument("--eval-only", action="store_true",
                     help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
-    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm", "sam_fresh_decoder"], default="sam",
+    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm", "sam_fresh_decoder", "dinov2_lora"],
+                    default="sam",
                     help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L ported into SAM 2's Hiera, "
                          "the rest random (Dec 17); imagenet_hiera_timm: the ImageNet Hiera-L in its own timm code "
                          "(sodsam/timm_hiera_trunk.py) as the trunk, the rest random")
@@ -265,6 +266,19 @@ def main():
         print(f"fresh mask decoder: {n_changed} of {len(before)} tensors re-initialized", flush=True)
         del fresh, before
         torch.cuda.empty_cache()
+    elif args.init == "dinov2_lora":
+        # Dec 26 (review dec26 r3 M4 (ii)): DINOv2 ViT-L/14, pretrained without SA-1B, as the trunk of SAM 2's image
+        # encoder (sodsam/dinov2_trunk.py), with SAM 2 built without its checkpoint as in the ImageNet control: the
+        # pyramid, neck, prompt encoder's mask branch, no_mem_embed and decoder start at random and are trained
+        from sodsam.dinov2_trunk import Dinov2Trunk
+        assert args.lora_rank > 0 and args.no_dyn_fallback, "the DINOv2 control: --lora-rank, --no-dyn-fallback"
+        assert args.image_size == 1024
+        runner = SamRunner(checkpoint=None)
+        m = runner.predictor.model
+        m.image_encoder.trunk = Dinov2Trunk(img_size=m.image_size).to(runner.device)
+        assert m.image_encoder.trunk.channel_list == m.image_encoder.neck.backbone_channel_list, (
+            m.image_encoder.trunk.channel_list, m.image_encoder.neck.backbone_channel_list)
+        print("DINOv2 trunk: " + json.dumps(m.image_encoder.trunk.load_report), flush=True)
     elif args.init == "imagenet_hiera_timm":
         from sodsam.imagenet_hiera import DEFAULT_WEIGHTS
         from sodsam.timm_hiera_trunk import TimmHieraTrunk
@@ -314,6 +328,9 @@ def main():
                       "no_mem": torch.nn.ParameterList([model.no_mem_embed])}
         extra_par = (list(model.image_encoder.neck.parameters()) + list(pe.mask_downscaling.parameters())
                      + [model.no_mem_embed])
+        if args.init == "dinov2_lora":                  # the random feature pyramid on DINOv2's tokens
+            extra_mods["pyr"] = model.image_encoder.trunk.pyr
+            extra_par += list(model.image_encoder.trunk.pyr.parameters())
         for p in extra_par:
             p.requires_grad_(True)
         print("trainable parameters: " + json.dumps({

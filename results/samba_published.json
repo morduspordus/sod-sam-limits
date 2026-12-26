@@ -1,0 +1,6 @@
+{"source": "He et al., Samba, CVPR 2025, Table 1 (RGB SOD); metrics S_m, max F (F_m), max E (E_m); text extracted with pdftotext from the authors' PDF (jhc.sjtu.edu.cn/public/home/xiaohongliu/papers/2025Samba.pdf), Dec 26 2026",
+ "DUTS-TE": {"S": 0.932, "Fmax": 0.930, "Emax": 0.966},
+ "DUT-OMRON": {"S": 0.889, "Fmax": 0.859, "Emax": 0.922},
+ "HKU-IS": {"S": 0.945, "Fmax": 0.956, "Emax": 0.978},
+ "PASCAL-S": {"S": 0.892, "Fmax": 0.896, "Emax": 0.931},
+ "ECSSD": {"S": 0.953, "Fmax": 0.965, "Emax": 0.978}}
