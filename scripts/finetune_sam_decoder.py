@@ -219,7 +219,8 @@ def main():
                     help="> 0: stop training after the epoch that passes this wall time (the best epoch is kept)")
     ap.add_argument("--eval-only", action="store_true",
                     help="no training: load results/samft/<tag>.pt (the saved best state) and evaluate the test sets")
-    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm", "sam_fresh_decoder", "dinov2_lora"],
+    ap.add_argument("--init", choices=["sam", "imagenet_hiera", "imagenet_hiera_timm", "sam_fresh_decoder", "dinov2_lora",
+                                       "sam_trunk"],
                     default="sam",
                     help="imagenet_hiera: no SAM checkpoint; trunk from the ImageNet Hiera-L ported into SAM 2's Hiera, "
                          "the rest random (Dec 17); imagenet_hiera_timm: the ImageNet Hiera-L in its own timm code "
@@ -279,6 +280,30 @@ def main():
         assert m.image_encoder.trunk.channel_list == m.image_encoder.neck.backbone_channel_list, (
             m.image_encoder.trunk.channel_list, m.image_encoder.neck.backbone_channel_list)
         print("DINOv2 trunk: " + json.dumps(m.image_encoder.trunk.load_report), flush=True)
+    elif args.init == "sam_trunk":
+        # Dec 27 (reviews dec27 r3 M5, r5 M5): the like-for-like counterpart of dinov2_lora. SAM 2 is built without its
+        # checkpoint exactly as there (seeded), and only the Hiera-L trunk of the image encoder is loaded from SAM 2.1's
+        # checkpoint, so the neck, prompt encoder (its mask branch trained), no_mem_embed and decoder start at random
+        # and SAM's encoder differs from the DINOv2 network only in its pretrained trunk
+        from sodsam.sam_prompting import SAM2_CKPT
+        assert args.lora_rank > 0 and args.no_dyn_fallback, "the SAM-trunk control: --lora-rank, --no-dyn-fallback"
+        runner = SamRunner(checkpoint=None)
+        m = runner.predictor.model
+        sd = torch.load(SAM2_CKPT, map_location="cpu", weights_only=True)["model"]
+        pre = "image_encoder.trunk."
+        trunk_sd = {k[len(pre):]: v for k, v in sd.items() if k.startswith(pre)}
+        m.image_encoder.trunk.load_state_dict(trunk_sd, strict=True)
+        got = m.image_encoder.trunk.state_dict()
+        assert len(trunk_sd) > 100 and all(torch.equal(got[k].cpu(), v) for k, v in trunk_sd.items()), "trunk not loaded"
+        neck = m.image_encoder.neck.state_dict()
+        n_neck = sum(int(torch.equal(neck[k].cpu(), sd["image_encoder.neck." + k])) for k in neck)
+        dsd = m.sam_mask_decoder.state_dict()
+        n_dec = sum(int(torch.equal(dsd[k].cpu(), sd["sam_mask_decoder." + k])) for k in dsd)
+        print(f"SAM trunk: {len(trunk_sd)} tensors loaded from {SAM2_CKPT}; tensors equal to SAM's: neck {n_neck} of "
+              f"{len(neck)}, decoder {n_dec} of {len(dsd)} (random init, only constant-initialized ones can match)",
+              flush=True)
+        assert n_neck < len(neck) // 2 and n_dec < len(dsd) // 2, "neck or decoder not random"
+        del sd, trunk_sd, got
     elif args.init == "imagenet_hiera_timm":
         from sodsam.imagenet_hiera import DEFAULT_WEIGHTS
         from sodsam.timm_hiera_trunk import TimmHieraTrunk
