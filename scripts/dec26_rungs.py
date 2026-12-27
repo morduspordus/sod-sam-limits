@@ -81,12 +81,21 @@ GROUPS = {   # name -> list of (benchmark tag, held-out tag, validation tag)
     "embnm": [(f"samba_hz_oof_embnm_s{s}",) * 3 for s in S3],
     "dlora": [(f"samba_oof_dlora_s{s}",) * 3 for s in S3],
     "nonsam": [(f"nonsam448_lora_s{s}",) * 3 for s in S3],
+    # Dec 27 (reviews dec26c item 4): dinonm with the full DINOv2 feature (1024 channels, 896 px, 64 x 64 grid, no PCA),
+    # jobs/dec27/dinofull.sbatch; its seed 2 ran as a separate job (dinofull_s2.sbatch, tag _s2sep)
+    "dinofull": [("samba_hz_oof_dinofull_s0",) * 3, ("samba_hz_oof_dinofull_s1",) * 3,
+                 ("samba_hz_oof_dinofull_s2sep",) * 3],
 }
-P1 = ["head", "dec4k", "oof", "oofemb", "colreg", "dec", "lora", "dino", "fresh", "nosam", "dinonm", "embnm", "dlora", "nonsam"]
+# Groups added after the Dec 26 results: their run picks come from a separate generator, so that every earlier group's
+# resamples, and hence every number of rungs.json of Dec 26, stay exactly the same.
+NEW_GROUPS = ["dinofull"]
+P1 = ["head", "dec4k", "oof", "oofemb", "colreg", "dec", "lora", "dino", "fresh", "nosam", "dinonm", "embnm", "dlora", "nonsam",
+      "dinofull"]
 P2 = {"head_p2": "head", "dec4k_p2": "dec4k", "oof_p2": "oof", "oofemb_p2": "oofemb", "dec_p2": "dec", "lora_p2": "lora"}
 CONTROL_PAIRS = [("dinonm", "nosam"), ("embnm", "nosam"), ("dinonm", "embnm"), ("oofemb", "embnm"), ("dino", "dinonm"),
                  ("oof", "nosam"), ("dino", "oofemb"), ("dlora", "lora"), ("dlora", "fresh"), ("dlora", "nonsam"),
-                 ("fresh", "lora"), ("lora", "nonsam"), ("conf_p2", "vote"), ("vote_p2", "vote")]
+                 ("fresh", "lora"), ("lora", "nonsam"), ("conf_p2", "vote"), ("vote_p2", "vote"),
+                 ("dinofull", "embnm"), ("dinofull", "nosam"), ("dinofull", "dinonm")]
 FAMILY2 = ["head_p2", "oof_p2", "oofemb_p2", "dec_p2", "lora_p2", "conf_p2"]
 REF_DIRS = [ROOT / "results" / "head", ROOT / "results" / "samft", Path(H) / "up" / "dec26"] + \
            [Path(H) / c / "results" / s for c in ("code_dec18", "code_dec9", "code_dec23") for s in ("head", "samft", "heads")]
@@ -251,7 +260,10 @@ def main():
             rec = {"n": n, "groups": groups}
             rng = np.random.default_rng(0)
             W = [np.bincount(rng.integers(0, n, size=n), minlength=n) / n for _ in range(args.b)]
-            PK = [{g: int(rng.integers(0, len(GROUPS[g]))) for g in groups} for _ in range(args.b)]
+            PK = [{g: int(rng.integers(0, len(GROUPS[g]))) for g in groups if g not in NEW_GROUPS} for _ in range(args.b)]
+            rng_new = np.random.default_rng(1)
+            for pk in PK:
+                pk.update({g: int(rng_new.integers(0, len(GROUPS[g]))) for g in groups if g in NEW_GROUPS})
             for meas, mat in (("fmax", None), ("ftune", V)):
                 pt_m = Fm if meas == "fmax" else V.mean(0)          # NaN for groups without validation thresholds
                 rec[meas] = {"means": {u: value(pt_m, u) for u in units}}
