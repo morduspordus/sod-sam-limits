@@ -16,8 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = Path(sys.argv[1])
 # Dec 27: rungs_dec27.json adds the full DINOv2 head (dinofull); every Dec 26 value is unchanged in it
-# (scripts/dec27_dinofull_rule.py checks this)
-R = json.loads((ROOT / "results" / "dec26_rungs" / "rungs_dec27.json").read_text())["datasets"]
+# (scripts/dec27_dinofull_rule.py checks this). Dec 27 evening: rungs_dec27b.json adds SAM's trunk with the rest at random
+# (strunk) and the head with VST++-T's map in place of SAM's masks (vstt); every rungs_dec27.json value is unchanged in it
+# (scripts/dec27b_rules.py checks this)
+R = json.loads((ROOT / "results" / "dec26_rungs" / "rungs_dec27b.json").read_text())["datasets"]
 SETS = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS", "HRSOD-TE-1k", "UHRSD-TE-1k", "THUR15K"]
 SHORT = ["DUTS", "ECSSD", "OMRON", "PASCAL", "HKU", "HRSOD", "UHRSD", "THUR"]
 HELD = SETS[5:]
@@ -55,12 +57,13 @@ def nonsam():
     rows = [sec("Head trained on DUTS-TR, with a frozen SAM (gain over the Samba map)")]
     for k, name in (("nosam", "no SAM input"), ("dinonm", "DINOv2's embedding only"),
                     ("dinofull", "DINOv2's full embedding only"),
-                    ("embnm", "SAM's embedding only"), ("oof", "SAM's masks"),
+                    ("embnm", "SAM's embedding only"), ("oof", "SAM's masks"), ("vstt", "VST++-T's map in place of SAM's masks"),
                     ("dino", "SAM's masks, DINOv2's embedding"), ("oofemb", "SAM's masks, SAM's embedding")):
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod") for ds in SETS) + r" \\")
     rows += [r"\midrule", sec("Adapted network trained on DUTS-TR, encoder with LoRA (gain over the Samba map)")]
     for k, name, meas in (("nonsam", r"ImageNet Hiera-L, 448 px$^{\dagger}$", "fmax"),
                           ("dlora", "DINOv2 ViT-L/14", "ftune"),
+                          ("strunk", "SAM's encoder, all else new", "ftune"),
                           ("fresh", "SAM's encoder, new decoder", "ftune"),
                           ("lora", "SAM's encoder and decoder", "ftune")):
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod", meas) for ds in SETS) + r" \\")
@@ -69,14 +72,16 @@ def nonsam():
                     ("dinofull-embnm", "head, full DINOv2's $-$ SAM's embedding"),
                     ("dino-dinonm", "head, DINOv2, with $-$ without masks"),
                     ("dlora-lora", "adapted, DINOv2 $-$ SAM"),
-                    ("dlora-fresh", "adapted, DINOv2 $-$ SAM, new decoders")):
+                    ("dlora-fresh", "adapted, DINOv2 $-$ SAM, new decoders"),
+                    ("strunk-dlora", "adapted, SAM $-$ DINOv2, all else new"),
+                    ("vstt-oof", "head, VST++-T's map $-$ SAM's masks")):
         rows.append(name + " & " + " & ".join(cell(ds, k) for ds in SETS) + r" \\")
     cap = (r"What needs SAM in the second protocol. Gains over the Samba map of networks trained on DUTS-TR with Samba's "
            r"out-of-fold maps, and paired differences, each output binarized at its threshold from the validation "
            r"images MSOD and MSRA-B1K, means of three runs. Heads without SAM's masks get Samba's map and the image, "
            r"plus an image embedding where named, DINOv2's reduced to 256 channels at 448 pixels or in full (1024 channels at "
-           r"896 pixels). The adapted network is SAM~2.1's architecture with the named "
-           r"encoder trained with LoRA, and except for SAM's own its decoder starts at random. $^{*}$, the 95\% bootstrap "
+           r"896 pixels), or VST++-T's out-of-fold map in place of SAM's masks. The adapted network is SAM~2.1's architecture with the named "
+           r"encoder trained with LoRA, and except for SAM's own its decoder starts at random, as do its neck and prompt branch for DINOv2's and where named for SAM's. $^{*}$, the 95\% bootstrap "
            r"interval over images, nested over runs, excludes zero (not corrected). $^{\dagger}$ under $\Fmax$ on the "
            r"benchmarks only, since it was not evaluated on the validation and held-out images "
            r"(Sect.~\ref{sec:suppl_nonsam}). Table~\ref{tab:suppl_rungs} gives $\Fmax$.")
@@ -93,9 +98,9 @@ def rungs():
               ("dec", "decoder, DUTS-TR", "dec_p2"), ("lora", r"\quad with LoRA", "lora_p2"),
               ("dino", "head, DUTS-TR, DINOv2 embedding", None), ("colreg", "head, DUTS-TR, color regions", None),
               ("dinonm", "head, DUTS-TR, DINOv2, no masks", None),
-              ("dinofull", "head, DUTS-TR, full DINOv2, no masks", None), ("embnm", "head, DUTS-TR, SAM emb., no masks", None),
+              ("dinofull", "head, DUTS-TR, full DINOv2, no masks", None), ("vstt", "head, DUTS-TR, VST++-T map", None), ("embnm", "head, DUTS-TR, SAM emb., no masks", None),
               ("nosam", "head, DUTS-TR, no SAM input", None), ("dlora", "DINOv2 + LoRA", None),
-              ("fresh", "SAM + LoRA, new decoder", None), ("nonsam", "ImageNet Hiera + LoRA", None)]
+              ("fresh", "SAM + LoRA, new decoder", None), ("strunk", "SAM trunk + LoRA, all else new", None), ("nonsam", "ImageNet Hiera + LoRA", None)]
     rows = []
     for meas, title in (("ftune", "validation thresholds"), ("fmax", r"$\Fmax$")):
         rows.append(r"\multicolumn{9}{@{}l}{\emph{Gain over the Samba map, " + title + r"}} \\")
