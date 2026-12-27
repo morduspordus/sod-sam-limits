@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J d27_vsthead
-#SBATCH -p VISION -A vision_group -q vision --gres=gpu:visiongpu:1 --constraint=ADA6000
-#SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208,watgpu1008,watgpu1109
+#SBATCH -p VISION -A vision_group -q vision --gres=gpu:visiongpu:1 --constraint=ADA6000|Blackwell
+#SBATCH --exclude=watgpu108,watgpu1101,watgpu308,watgpu408,watgpu1208,watgpu1109
 #SBATCH -c 6 --mem=40G -t 16:00:00
 #SBATCH --array=0-2
 #SBATCH -o /u801/oveksler/sodsam/dec27_vsthead_%A_%a.log
@@ -11,6 +11,9 @@
 # model's elsewhere). Three seeds; test sets the benchmarks, SOC-Val and the held-out sets (validation maps written too).
 set -e
 source ~/sodsam/code_dec26/jobs/dec26/common.sh
+# watgpu1008 (Blackwell) needs the cu128 venv, as in jobs/dec21_p2/common.sh
+case "$(hostname)" in watgpu1008*) PY=~/venvs/sam2_bw/bin/python; RUN="$PY scripts/dec24_thur_run.py" ;; esac
+echo "python $PY"
 S=$SLURM_ARRAY_TASK_ID
 TAG=samba_hz_oof_vstt_s$S
 [ -e $SODSAM_OUT/$TAG ] && { echo "exists $SODSAM_OUT/$TAG (not overwritten)"; exit 3; }

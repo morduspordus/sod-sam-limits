@@ -12,6 +12,9 @@
 # Samba's maps. Task 9: smoke (200 images, 1 epoch, reload must give the same F^max). Tasks 0-2: seeds.
 set -e
 source ~/sodsam/code_dec26/jobs/dec26/common.sh
+# Dec 27 (user: use watgpu1008): its Blackwell GPUs need the cu128 venv, as in jobs/dec21_p2/common.sh
+case "$(hostname)" in watgpu1008*) PY=~/venvs/sam2_bw/bin/python; RUN="$PY scripts/dec24_thur_run.py" ;; esac
+echo "python $PY"
 T=$SLURM_ARRAY_TASK_ID
 ST="--init sam_trunk --no-dyn-fallback --lora-rank 8 --lora-lr 1e-4"
 if [ $T = 9 ]; then
