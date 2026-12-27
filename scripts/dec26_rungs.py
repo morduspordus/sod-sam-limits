@@ -85,17 +85,26 @@ GROUPS = {   # name -> list of (benchmark tag, held-out tag, validation tag)
     # jobs/dec27/dinofull.sbatch; its seed 2 ran as a separate job (dinofull_s2.sbatch, tag _s2sep)
     "dinofull": [("samba_hz_oof_dinofull_s0",) * 3, ("samba_hz_oof_dinofull_s1",) * 3,
                  ("samba_hz_oof_dinofull_s2sep",) * 3],
+    # Dec 27 (reviews dec27): SAM's pretrained trunk with everything else random, as the DINOv2 network (r3 M5, r5 M5,
+    # jobs/dec27/samtrunk.sbatch), and the DUTS-TR head with VST++-T's out-of-fold map in place of SAM's masks (r3 M2,
+    # jobs/dec27/vstt_*.sbatch)
+    "strunk": [(f"samba_oof_strunk_s{s}",) * 3 for s in S3],
+    "vstt": [(f"samba_hz_oof_vstt_s{s}",) * 3 for s in S3],
 }
-# Groups added after the Dec 26 results: their run picks come from a separate generator, so that every earlier group's
-# resamples, and hence every number of rungs.json of Dec 26, stay exactly the same.
-NEW_GROUPS = ["dinofull"]
+# Groups added after the Dec 26 results: each draws its run picks from its own generator (seed NEW_SEED), so that every
+# earlier group's resamples, and hence every number of rungs.json of Dec 26 and of the groups added before, stay exactly
+# the same (dinofull keeps the generator rng(1) it had alone in rungs_dec27.json).
+NEW_GROUPS = ["dinofull", "strunk", "vstt"]
+NEW_SEED = {"dinofull": 1, "strunk": 2, "vstt": 3}
 P1 = ["head", "dec4k", "oof", "oofemb", "colreg", "dec", "lora", "dino", "fresh", "nosam", "dinonm", "embnm", "dlora", "nonsam",
-      "dinofull"]
+      "dinofull", "strunk", "vstt"]
 P2 = {"head_p2": "head", "dec4k_p2": "dec4k", "oof_p2": "oof", "oofemb_p2": "oofemb", "dec_p2": "dec", "lora_p2": "lora"}
 CONTROL_PAIRS = [("dinonm", "nosam"), ("embnm", "nosam"), ("dinonm", "embnm"), ("oofemb", "embnm"), ("dino", "dinonm"),
                  ("oof", "nosam"), ("dino", "oofemb"), ("dlora", "lora"), ("dlora", "fresh"), ("dlora", "nonsam"),
                  ("fresh", "lora"), ("lora", "nonsam"), ("conf_p2", "vote"), ("vote_p2", "vote"),
-                 ("dinofull", "embnm"), ("dinofull", "nosam"), ("dinofull", "dinonm")]
+                 ("dinofull", "embnm"), ("dinofull", "nosam"), ("dinofull", "dinonm"),
+                 ("strunk", "dlora"), ("strunk", "fresh"), ("strunk", "lora"),
+                 ("vstt", "oof"), ("vstt", "nosam"), ("vstt", "colreg")]
 FAMILY2 = ["head_p2", "oof_p2", "oofemb_p2", "dec_p2", "lora_p2", "conf_p2"]
 REF_DIRS = [ROOT / "results" / "head", ROOT / "results" / "samft", Path(H) / "up" / "dec26"] + \
            [Path(H) / c / "results" / s for c in ("code_dec18", "code_dec9", "code_dec23") for s in ("head", "samft", "heads")]
@@ -261,9 +270,9 @@ def main():
             rng = np.random.default_rng(0)
             W = [np.bincount(rng.integers(0, n, size=n), minlength=n) / n for _ in range(args.b)]
             PK = [{g: int(rng.integers(0, len(GROUPS[g]))) for g in groups if g not in NEW_GROUPS} for _ in range(args.b)]
-            rng_new = np.random.default_rng(1)
+            gens = {g: np.random.default_rng(NEW_SEED[g]) for g in NEW_GROUPS}
             for pk in PK:
-                pk.update({g: int(rng_new.integers(0, len(GROUPS[g]))) for g in groups if g in NEW_GROUPS})
+                pk.update({g: int(gens[g].integers(0, len(GROUPS[g]))) for g in groups if g in NEW_GROUPS})
             for meas, mat in (("fmax", None), ("ftune", V)):
                 pt_m = Fm if meas == "fmax" else V.mean(0)          # NaN for groups without validation thresholds
                 rec[meas] = {"means": {u: value(pt_m, u) for u in units}}
