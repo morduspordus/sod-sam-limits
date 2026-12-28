@@ -90,21 +90,35 @@ GROUPS = {   # name -> list of (benchmark tag, held-out tag, validation tag)
     # jobs/dec27/vstt_*.sbatch)
     "strunk": [(f"samba_oof_strunk_s{s}",) * 3 for s in S3],
     "vstt": [(f"samba_hz_oof_vstt_s{s}",) * 3 for s in S3],
+    # Dec 27 evening (reviews dec27c r2 M5): the MSRA-B4K decoders on the held-out sets (jobs/dec27/dec4k_held, tags
+    # <t>_rvho), as separate groups that exist only there (benchmark tag without maps), so that dec4k and every earlier
+    # group keep their resamples; validation maps those of dec4k (_rv)
+    "dec4kh": [("none_dec4kh", t + "_rvho", t + "_rv") for t in ("samba_samft", "samba_samft_s1", "samba_samft_s2")],
+    "dec4kh_p2": [("none_dec4kh", t + "_rvho", t + "_rv") for t in ("samba_samft_p2", "samba_samft_p2_s1",
+                                                                    "samba_samft_p2_s2")],
 }
 # Groups added after the Dec 26 results: each draws its run picks from its own generator (seed NEW_SEED), so that every
 # earlier group's resamples, and hence every number of rungs.json of Dec 26 and of the groups added before, stay exactly
 # the same (dinofull keeps the generator rng(1) it had alone in rungs_dec27.json).
-NEW_GROUPS = ["dinofull", "strunk", "vstt"]
-NEW_SEED = {"dinofull": 1, "strunk": 2, "vstt": 3}
+NEW_GROUPS = ["dinofull", "strunk", "vstt", "dec4kh", "dec4kh_p2"]
+NEW_SEED = {"dinofull": 1, "strunk": 2, "vstt": 3, "dec4kh": 4, "dec4kh_p2": 5}
 P1 = ["head", "dec4k", "oof", "oofemb", "colreg", "dec", "lora", "dino", "fresh", "nosam", "dinonm", "embnm", "dlora", "nonsam",
-      "dinofull", "strunk", "vstt"]
-P2 = {"head_p2": "head", "dec4k_p2": "dec4k", "oof_p2": "oof", "oofemb_p2": "oofemb", "dec_p2": "dec", "lora_p2": "lora"}
+      "dinofull", "strunk", "vstt", "dec4kh"]
+P2 = {"head_p2": "head", "dec4k_p2": "dec4k", "oof_p2": "oof", "oofemb_p2": "oofemb", "dec_p2": "dec", "lora_p2": "lora",
+      "dec4kh_p2": "dec4kh"}
+# The confirmatory held-out family (Sect. 4.6): its seven rungs. Dec 27 evening (reviews dec27c r1 M3, r2 M1), post hoc:
+# the same rungs also against the Samba map (soft against soft under F^max), and every measure also at cross-fitted
+# thresholds on the held-out sets ("fsplit": each map's threshold chosen on the other half of the same set, halves by
+# the parity of the image's position in the sorted id list), each family Holm-corrected over its 21 tests.
+FAMILY1 = ["head", "conf_p2", "oof", "oofemb", "colreg", "dec", "lora"]
 CONTROL_PAIRS = [("dinonm", "nosam"), ("embnm", "nosam"), ("dinonm", "embnm"), ("oofemb", "embnm"), ("dino", "dinonm"),
                  ("oof", "nosam"), ("dino", "oofemb"), ("dlora", "lora"), ("dlora", "fresh"), ("dlora", "nonsam"),
                  ("fresh", "lora"), ("lora", "nonsam"), ("conf_p2", "vote"), ("vote_p2", "vote"),
                  ("dinofull", "embnm"), ("dinofull", "nosam"), ("dinofull", "dinonm"),
                  ("strunk", "dlora"), ("strunk", "fresh"), ("strunk", "lora"),
-                 ("vstt", "oof"), ("vstt", "nosam"), ("vstt", "colreg")]
+                 ("vstt", "oof"), ("vstt", "nosam"), ("vstt", "colreg"),
+                 # Dec 27 evening (r2 M5): the training-data contrast off the benchmarks, same network on DUTS-TR vs MSRA-B4K
+                 ("dec", "dec4kh"), ("dec_p2", "dec4kh_p2"), ("oof", "head"), ("oof_p2", "head_p2")]
 FAMILY2 = ["head_p2", "oof_p2", "oofemb_p2", "dec_p2", "lora_p2", "conf_p2"]
 REF_DIRS = [ROOT / "results" / "head", ROOT / "results" / "samft", Path(H) / "up" / "dec26"] + \
            [Path(H) / c / "results" / s for c in ("code_dec18", "code_dec9", "code_dec23") for s in ("head", "samft", "heads")]
@@ -215,6 +229,7 @@ def main():
                         assert res["thresholds"][k] == thr_ref[k], (k, res["thresholds"][k], thr_ref[k])
                         res["checks"].append(f"threshold {k}")
         tests = {"fmax": [], "ftune": []}
+        tests1 = {ref: {"fmax": [], "ftune": [], "fsplit": []} for ref in ("vote", "sod")}
         for ds in BENCH + HELD:
             ids = lim(data.list_ids(ds))
             n = len(ids)
@@ -251,6 +266,18 @@ def main():
             tcol = np.array(tcol)
             V = C[np.arange(n)[:, None], np.arange(len(names))[None], np.clip(tcol, 0, 255)[None]]
             V[:, tcol < 0] = np.nan
+            # held-out sets: cross-fitted thresholds, each half scored at the threshold that maximizes the other half's
+            # mean F (binary columns: any threshold)
+            Sx = None
+            if ds in HELD:
+                half = np.arange(n) % 2
+                T2 = np.full((n, len(names)), 128)
+                for k, nm in enumerate(names):
+                    if isinstance(nm, str) and nm != "sod":
+                        continue
+                    for h in (0, 1):
+                        T2[half != h, k] = int(np.argmax(C[half == h, k].mean(0)))
+                Sx = C[np.arange(n)[:, None], np.arange(len(names))[None], T2]
             units = list(COLS) + groups
 
             def value(m, u, pick=None):
@@ -273,12 +300,12 @@ def main():
             gens = {g: np.random.default_rng(NEW_SEED[g]) for g in NEW_GROUPS}
             for pk in PK:
                 pk.update({g: int(gens[g].integers(0, len(GROUPS[g]))) for g in groups if g in NEW_GROUPS})
-            for meas, mat in (("fmax", None), ("ftune", V)):
-                pt_m = Fm if meas == "fmax" else V.mean(0)          # NaN for groups without validation thresholds
+            for meas, mat in (("fmax", None), ("ftune", V)) + ((("fsplit", Sx),) if Sx is not None else ()):
+                pt_m = Fm if meas == "fmax" else mat.mean(0)        # NaN for groups without validation thresholds
                 rec[meas] = {"means": {u: value(pt_m, u) for u in units}}
                 bs = {f"{a}-{b}": [] for a, b in pairs}
                 for w, pk in zip(W, PK):
-                    m = np.tensordot(w, C, axes=(0, 0)).max(-1) if meas == "fmax" else w @ V
+                    m = np.tensordot(w, C, axes=(0, 0)).max(-1) if meas == "fmax" else w @ mat
                     for a, b in pairs:
                         bs[f"{a}-{b}"].append(value(m, a, pk) - value(m, b, pk))
                 for a, b in pairs:
@@ -288,9 +315,13 @@ def main():
                     if not np.isfinite(mean):
                         continue
                     lo, hi = np.percentile(d, [2.5, 97.5])
-                    rec[meas][k] = {"mean": mean, "ci": [float(lo), float(hi)], "p": float(pval(d))}
-                    if ds in HELD and b == "vote_p2" and a in FAMILY2:
+                    lo90, hi90 = np.percentile(d, [5, 95])       # Dec 27 evening: for equivalence (two one-sided tests)
+                    rec[meas][k] = {"mean": mean, "ci": [float(lo), float(hi)], "p": float(pval(d)),
+                                    "ci90": [float(lo90), float(hi90)]}
+                    if ds in HELD and b == "vote_p2" and a in FAMILY2 and meas != "fsplit":
                         tests[meas].append((ds, k))
+                    if ds in HELD and b in ("vote", "sod") and a in FAMILY1:
+                        tests1[b][meas].append((ds, k))
                 print(ds, meas, " | ".join(f"{k} {v['mean']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}]"
                                            for k, v in rec[meas].items() if k != "means"), flush=True)
             res["datasets"][ds] = rec
@@ -304,6 +335,16 @@ def main():
             res["datasets"][ds][meas][k]["p_holm2"] = float(a)
         res[f"family2_{meas}"] = {"n_tests": len(ts), "sig": [f"{ds} {k}" for (ds, k), a in zip(ts, adj) if a < .05]}
         print("family 2", meas, len(ts), "tests; significant:", res[f"family2_{meas}"]["sig"], flush=True)
+    for ref, by in tests1.items():
+        for meas, ts in by.items():
+            if not ts:
+                continue
+            adj = holm(np.array([res["datasets"][ds][meas][k]["p"] for ds, k in ts]))
+            for (ds, k), a in zip(ts, adj):
+                res["datasets"][ds][meas][k][f"p_holm1_{ref}"] = float(a)
+            res[f"family1_{ref}_{meas}"] = {"n_tests": len(ts),
+                                            "sig": [f"{ds} {k}" for (ds, k), a in zip(ts, adj) if a < .05]}
+            print("family 1 vs", ref, meas, len(ts), "tests; significant:", res[f"family1_{ref}_{meas}"]["sig"], flush=True)
     Path(args.out).write_text(json.dumps(res, indent=1))
     print(f"RUNGS_DONE checks {len(res['checks'])}", flush=True)
 
