@@ -56,7 +56,7 @@ def nonsam():
     sec = lambda t: r"\multicolumn{9}{@{}l}{\emph{" + t + r"}} \\"
     # Dec 27 night (bare-bones main paper): the head rows without the two mask + embedding combinations, and no
     # paired-difference block (the supplement gives the differences in its text)
-    rows = [sec("Fusion head with a frozen SAM, and what replaces SAM's masks")]
+    rows = [sec("Fusion head, by what it gets in place of SAM's masks")]
     for k, name in (("nosam", "nothing (image and map only)"), ("dinonm", "DINOv2's features, reduced"),
                     ("dinofull", "DINOv2's features, full"), ("vstt", "another SOD model's map (VST++-T)"),
                     ("embnm", "SAM's image embedding"), ("oof", "SAM's masks")):
