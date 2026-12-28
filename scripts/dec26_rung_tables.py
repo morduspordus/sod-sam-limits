@@ -19,7 +19,7 @@ PAPER = Path(sys.argv[1])
 # (scripts/dec27_dinofull_rule.py checks this). Dec 27 evening: rungs_dec27b.json adds SAM's trunk with the rest at random
 # (strunk) and the head with VST++-T's map in place of SAM's masks (vstt); every rungs_dec27.json value is unchanged in it
 # (scripts/dec27b_rules.py checks this)
-R = json.loads((ROOT / "results" / "dec26_rungs" / "rungs_dec27b.json").read_text())["datasets"]
+R = json.loads((ROOT / "results" / "dec26_rungs" / "rungs_dec27c.json").read_text())["datasets"]
 SETS = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS", "HRSOD-TE-1k", "UHRSD-TE-1k", "THUR15K"]
 SHORT = ["DUTS", "ECSSD", "OMRON", "PASCAL", "HKU", "HRSOD", "UHRSD", "THUR"]
 HELD = SETS[5:]
@@ -54,37 +54,26 @@ def tabular(rows, ncols=8):
 
 def nonsam():
     sec = lambda t: r"\multicolumn{9}{@{}l}{\emph{" + t + r"}} \\"
-    rows = [sec("Head trained on DUTS-TR, with a frozen SAM (gain over the Samba map)")]
-    for k, name in (("nosam", "no SAM input"), ("dinonm", "DINOv2's embedding only"),
-                    ("dinofull", "DINOv2's full embedding only"),
-                    ("embnm", "SAM's embedding only"), ("oof", "SAM's masks"), ("vstt", "VST++-T's map in place of SAM's masks"),
-                    ("dino", "SAM's masks, DINOv2's embedding"), ("oofemb", "SAM's masks, SAM's embedding")):
+    # Dec 27 night (bare-bones main paper): the head rows without the two mask + embedding combinations, and no
+    # paired-difference block (the supplement gives the differences in its text)
+    rows = [sec("Fusion head with a frozen SAM, and what replaces SAM's masks")]
+    for k, name in (("nosam", "nothing (image and map only)"), ("dinonm", "DINOv2's features, reduced"),
+                    ("dinofull", "DINOv2's features, full"), ("vstt", "another SOD model's map (VST++-T)"),
+                    ("embnm", "SAM's image embedding"), ("oof", "SAM's masks")):
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod") for ds in SETS) + r" \\")
-    rows += [r"\midrule", sec("Adapted network trained on DUTS-TR, encoder with LoRA (gain over the Samba map)")]
-    for k, name, meas in (("nonsam", r"ImageNet Hiera-L, 448 px$^{\dagger}$", "fmax"),
-                          ("dlora", "DINOv2 ViT-L/14", "ftune"),
+    rows += [r"\midrule", sec("Adapted network, by its image encoder (trained with LoRA)")]
+    for k, name, meas in (("nonsam", r"ImageNet Hiera-L$^{\dagger}$", "fmax"),
+                          ("dlora", "DINOv2 ViT-L/14, all else new", "ftune"),
                           ("strunk", "SAM's encoder, all else new", "ftune"),
                           ("fresh", "SAM's encoder, new decoder", "ftune"),
                           ("lora", "SAM's encoder and decoder", "ftune")):
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod", meas) for ds in SETS) + r" \\")
-    rows += [r"\midrule", sec("Paired differences")]
-    for k, name in (("dinonm-embnm", "head, DINOv2's $-$ SAM's embedding"),
-                    ("dinofull-embnm", "head, full DINOv2's $-$ SAM's embedding"),
-                    ("dino-dinonm", "head, DINOv2, with $-$ without masks"),
-                    ("dlora-lora", "adapted, DINOv2 $-$ SAM"),
-                    ("dlora-fresh", "adapted, DINOv2 $-$ SAM, new decoders"),
-                    ("strunk-dlora", "adapted, SAM $-$ DINOv2, all else new"),
-                    ("vstt-oof", "head, VST++-T's map $-$ SAM's masks")):
-        rows.append(name + " & " + " & ".join(cell(ds, k) for ds in SETS) + r" \\")
-    cap = (r"What needs SAM in the second protocol. Gains over the Samba map of networks trained on DUTS-TR with Samba's "
-           r"out-of-fold maps, and paired differences, each output binarized at its threshold from the validation "
-           r"images MSOD and MSRA-B1K, means of three runs. Heads without SAM's masks get Samba's map and the image, "
-           r"plus an image embedding where named, DINOv2's reduced to 256 channels at 448 pixels or in full (1024 channels at "
-           r"896 pixels), or VST++-T's out-of-fold map in place of SAM's masks. The adapted network is SAM~2.1's architecture with the named "
-           r"encoder trained with LoRA, and except for SAM's own its decoder starts at random, as do its neck and prompt branch for DINOv2's and where named for SAM's. $^{*}$, the 95\% bootstrap "
-           r"interval over images, nested over runs, excludes zero (not corrected). $^{\dagger}$ under $\Fmax$ on the "
-           r"benchmarks only, since it was not evaluated on the validation and held-out images "
-           r"(Sect.~\ref{sec:suppl_nonsam}). Table~\ref{tab:suppl_rungs} gives $\Fmax$.")
+    cap = (r"Does the room need SAM? Gain in $F$ over the Samba map of networks trained on Samba's own training data "
+           r"(DUTS-TR), at validation thresholds, means of three runs. Top, the fusion head with Samba's map and the "
+           r"image, plus the named input in place of SAM's masks. Bottom, SAM~2.1's network with the named image encoder, "
+           r"and the rest pretrained or new as named. $^{*}$, the 95\% bootstrap interval excludes zero. $^{\dagger}$ "
+           r"under $\Fmax$ at 448 pixels, benchmarks only. The supplement gives the paired differences and $\Fmax$ "
+           r"(Sect.~\ref{sec:suppl_nomask}, Table~\ref{tab:suppl_rungs}).")
     body = [r"\begin{table*}[t]", r"\caption{" + cap + "}", r"\label{tab:nonsam}", r"\centering", r"\footnotesize",
             r"\setlength{\tabcolsep}{3pt}"] + tabular(rows) + [r"\end{table*}", ""]
     (PAPER / "tables" / "nonsam.tex").write_text("\n".join(body), encoding="utf-8")
