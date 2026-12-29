@@ -185,6 +185,10 @@ def main():
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--smoke", type=int, default=0, help="first N images per set; no checks")
     ap.add_argument("--out", default="results/dec26_rungs/rungs.json")
+    ap.add_argument("--runmean", action="store_true",
+                    help="Dec 29 check (not the paper's numbers): each resample draws a group's k runs with replacement "
+                         "and averages them (interval of the k-run mean) instead of drawing one run (interval of a "
+                         "single run); image resamples W unchanged. Default off: output bit-identical to before.")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     lim = (lambda ids: ids[:args.smoke]) if args.smoke else (lambda ids: ids)
@@ -285,6 +289,8 @@ def main():
                     return float(m[idx[u]])
                 k = len(GROUPS[u])
                 if pick is not None:
+                    if np.ndim(pick[u]):                    # --runmean: the mean of the drawn runs
+                        return float(np.mean([m[idx[(u, int(j))]] for j in pick[u]]))
                     return float(m[idx[(u, pick[u])]])
                 return float(np.mean([m[idx[(u, j)]] for j in range(k)]))
 
@@ -300,6 +306,9 @@ def main():
             gens = {g: np.random.default_rng(NEW_SEED[g]) for g in NEW_GROUPS}
             for pk in PK:
                 pk.update({g: int(gens[g].integers(0, len(GROUPS[g]))) for g in groups if g in NEW_GROUPS})
+            if args.runmean:                                # W as above; run draws from their own generator
+                gr = np.random.default_rng(100)
+                PK = [{g: gr.integers(0, len(GROUPS[g]), size=len(GROUPS[g])) for g in groups} for _ in range(args.b)]
             for meas, mat in (("fmax", None), ("ftune", V)) + ((("fsplit", Sx),) if Sx is not None else ()):
                 pt_m = Fm if meas == "fmax" else mat.mean(0)        # NaN for groups without validation thresholds
                 rec[meas] = {"means": {u: value(pt_m, u) for u in units}}
