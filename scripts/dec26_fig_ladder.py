@@ -62,7 +62,7 @@ def main():
     axes[1].set_xticks(range(len(RUNGS)))
     axes[1].set_xticklabels([t for _, t in RUNGS], fontsize=7)
     for ax in axes:
-        ax.text(0.5, 0.97, "frozen probes,\nour tuning images", transform=ax.get_xaxis_transform(), fontsize=6.5,
+        ax.text(0.5, 0.97, "frozen probes,\nindependent data", transform=ax.get_xaxis_transform(), fontsize=6.5,
                 va="top", ha="center", color="0.4")
         ax.text(4.0, 0.97, "fusions with a frozen SAM and adapted SAMs, trained on DUTS-TR or MSRA-B4K",
                 transform=ax.get_xaxis_transform(), fontsize=6.5, va="top", ha="center", color="0.4")
