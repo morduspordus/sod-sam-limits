@@ -56,7 +56,7 @@ def nonsam():
     sec = lambda t: r"\multicolumn{9}{@{}l}{\emph{" + t + r"}} \\"
     # Dec 27 night (bare-bones main paper): the head rows without the two mask + embedding combinations, and no
     # paired-difference block (the supplement gives the differences in its text)
-    rows = [sec("Fusion head, by what it gets in place of SAM's masks")]
+    rows = [sec("Fusion head, by what it gets besides the map and the image")]
     for k, name in (("nosam", "nothing (image and map only)"), ("dinonm", "DINOv2's features, reduced"),
                     ("dinofull", "DINOv2's features, full"), ("colreg", "color regions"),
                     ("vstt", "another SOD model's map (VST++-T)"),
@@ -71,7 +71,7 @@ def nonsam():
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod", meas) for ds in SETS) + r" \\")
     cap = (r"Does the room need SAM? Gain in $F$ over the Samba map of networks trained on Samba's own training data "
            r"(DUTS-TR), at validation thresholds, means of three runs. Top, the fusion head with Samba's map and the "
-           r"image, plus the named input in place of SAM's masks. Bottom, SAM~2.1's network with the named image encoder, "
+           r"image, plus the named input. Bottom, SAM~2.1's network with the named image encoder, "
            r"and the rest pretrained or new as named. $^{*}$, the 95\% bootstrap interval excludes zero. $^{\dagger}$ "
            r"under $\Fmax$ at 448 pixels, benchmarks only. The supplement gives the paired differences and $\Fmax$ "
            r"(Sect.~\ref{sec:suppl_nomask}, Table~\ref{tab:suppl_rungs}).")
