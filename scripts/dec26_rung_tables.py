@@ -60,7 +60,7 @@ def nonsam():
     for k, name in (("nosam", "nothing (image and map only)"), ("dinonm", "DINOv2's features, reduced"),
                     ("dinofull", "DINOv2's features, full"), ("colreg", "color regions"),
                     ("vstt", "another SOD model's map (VST++-T)"),
-                    ("embnm", "SAM's image embedding"), ("oof", "SAM's masks")):
+                    ("embnm", "SAM's image embedding, without its masks"), ("oof", "SAM's masks")):
         rows.append(name + " & " + " & ".join(cell(ds, f"{k}-sod") for ds in SETS) + r" \\")
     rows += [r"\midrule", sec("Adapted network, by its image encoder (trained with LoRA)")]
     for k, name, meas in (("nonsam", r"ImageNet Hiera-L$^{\dagger}$", "fmax"),
