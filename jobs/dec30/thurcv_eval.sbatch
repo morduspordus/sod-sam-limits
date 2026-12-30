@@ -10,11 +10,13 @@
 set -e
 source ~/sodsam/code_dec26/jobs/dec26/common.sh
 export CUDA_VISIBLE_DEVICES=-1
+# SUFFIX=v: the follow-up runs of jobs/dec30/thurcv_v.sbatch (epoch selected on held-out THUR15K images)
+SFX=${SUFFIX:+_$SUFFIX}
 $PY -I scripts/dec30_thur_cv.py scripts/dec30_thurcv_eval.py --workers $SLURM_CPUS_PER_TASK --b 200 --smoke 40 \
-    --out results/dec30/thurcv_smoke.json
+    ${SUFFIX:+--thur-fold-suffix $SUFFIX} --out results/dec30/thurcv${SFX}_smoke.json
 echo "SMOKE_OK"
 $PY -I scripts/dec30_thur_cv.py scripts/dec30_thurcv_eval.py --workers $SLURM_CPUS_PER_TASK \
-    --out results/dec30/thurcv.json
+    ${SUFFIX:+--thur-fold-suffix $SUFFIX} --out results/dec30/thurcv${SFX}.json
 mkdir -p ~/sodsam/up/dec30
-cp results/dec30/thurcv.json ~/sodsam/up/dec30/
+cp results/dec30/thurcv${SFX}.json ~/sodsam/up/dec30/
 echo "THEV_DONE $(TZ=UTC date '+%m-%d %H:%M') UTC"
