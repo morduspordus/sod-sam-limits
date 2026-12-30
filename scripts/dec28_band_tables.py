@@ -24,7 +24,10 @@ HELD = ["HRSOD-TE-1k", "UHRSD-TE-1k", "THUR15K"]
 
 def num(r):
     m = r["mean"]
-    s = ".000" if abs(m) < 5e-4 else (("$-$" if m < 0 else "$+$") + f"{abs(m):.3f}"[1:])
+    # Dec 30 (review dec30a r08/r09): a gain that rounds to .000 is given to four decimals, five below .00005, so that
+    # no starred cell reads as zero
+    d = 3 if abs(m) >= 5e-4 else 4 if abs(m) >= 5e-5 else 5
+    s = ".000" if m == 0 else (("$-$" if m < 0 else "$+$") + f"{abs(m):.{d}f}"[1:])
     sig = r["ci"][0] > 0 or r["ci"][1] < 0
     return s + ("$^{*}$" if sig else "")
 
