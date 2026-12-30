@@ -92,16 +92,18 @@ def rungs():
               ("nosam", "head, DUTS-TR, no SAM input", None), ("dlora", "DINOv2 + LoRA", None),
               ("fresh", "SAM + LoRA, new decoder", None), ("strunk", "SAM trunk + LoRA, all else new", None), ("nonsam", "ImageNet Hiera + LoRA", None)]
     rows = []
+    # Dec 30 (review dec30a r09/r10): the MSRA-B4K decoders' held-out runs are stored as dec4kh / dec4kh_p2
+    held = lambda ds, k: k.replace("dec4k", "dec4kh") if ds in HELD and k.startswith("dec4k") else k
     for meas, title in (("ftune", "validation thresholds"), ("fmax", r"$\Fmax$")):
         rows.append(r"\multicolumn{9}{@{}l}{\emph{Gain over the Samba map, " + title + r"}} \\")
         for k, name, k2 in groups:
             key = "conf_p2" if k == "conf" else k
             if k != "conf":
                 rows.append(name + ", our prompt" * (k2 is not None) + " & "
-                            + " & ".join(cell(ds, f"{key}-sod", meas) for ds in SETS) + r" \\")
+                            + " & ".join(cell(ds, f"{held(ds, key)}-sod", meas) for ds in SETS) + r" \\")
             if k2:
                 rows.append((name if k == "conf" else r"\quad box prompt") + (", box prompt" if k == "conf" else "")
-                            + " & " + " & ".join(cell(ds, f"{k2}-sod", meas) for ds in SETS) + r" \\")
+                            + " & " + " & ".join(cell(ds, f"{held(ds, k2)}-sod", meas) for ds in SETS) + r" \\")
         if meas == "ftune":
             rows.append(r"\midrule")
     cap = (r"Every second-protocol rung for Samba with our prompt and with the box prompt, and the controls, as the gain "
