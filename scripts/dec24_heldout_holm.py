@@ -32,6 +32,7 @@ import numpy as np
 
 import dec23_heldout_eval as E  # noqa: E402
 from sodsam import data, metrics, pipeline  # noqa: E402
+import boot_weights  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 M = "samba"
@@ -90,6 +91,11 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--b", type=int, default=2000)
     ap.add_argument("--measure", choices=["fmax", "f05", "ftune"], default="fmax")
+    ap.add_argument("--boot", choices=boot_weights.MODES, default="iid",
+                    help="Dec 30: image resampling on THUR15K (scripts/boot_weights.py), iid as before, strata within its "
+                         "five categories, or cluster over them (other sets stay iid, same draws); non-iid adds per-category "
+                         "differences and the suffix _<boot> to the output name")
+    ap.add_argument("--out-dir", default=str(ROOT / "results" / "dec24_heldout_holm"))
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     register(args.datasets)
@@ -98,6 +104,8 @@ def main():
     runs["colreg"] = [f"samba_hz_oof_colreg_s{s}_ho" for s in range(3)]
     votes = {suf: E.load_vote_model(M, p) for suf, p in E.PROMPTS.items()}
     res = {"b": args.b, "measure": args.measure, "family": FAMILY, "datasets": {}}
+    if args.boot != "iid":
+        res["boot"] = args.boot
     tests = []
     with Pool(args.workers) as pool:
         thr = tune_thresholds(pool, runs) if args.measure == "ftune" else None
@@ -131,9 +139,12 @@ def main():
             pairs = [(a, "vote") for a in FAMILY] + EXTRA + ([(a, "sod") for a in FAMILY + ["vote"]] if args.measure != "fmax" else [])
             point = {f"{a}-{b}": mean_of(a, F) - mean_of(b, F) for a, b in pairs}
             rng = np.random.default_rng(0)
+            draw = boot_weights.sampler(ids, args.boot, ds)
+            if args.boot != "iid" and ds == "THUR15K":
+                assert len(boot_weights.categories(ids)[0]) == 5, boot_weights.categories(ids)[0]
             boot = {k: [] for k in point}
             for _ in range(args.b):
-                w = np.bincount(rng.integers(0, n, size=n), minlength=n) / n
+                w = draw(rng)
                 Fb = {k: float(w @ C[k]) if args.measure != "fmax" else float((w @ C[k]).max()) for k in keys}
                 pick = {g: int(rng.integers(0, 3)) for g in GROUPS}
 
@@ -153,6 +164,15 @@ def main():
                 rec[k] = {"mean": v, "ci": [float(lo), float(hi)], "p": float(p)}
                 if k.split("-")[0] in FAMILY and k.endswith("-vote"):
                     tests.append((ds, k, p))
+            if args.boot != "iid" and ds == "THUR15K":                    # point differences within each category
+                rec["by_category"] = {}
+                for c, idx in zip(*boot_weights.categories(ids)):
+                    Fc = {k: float(C[k][idx].mean()) if args.measure != "fmax" else float(C[k][idx].mean(0).max())
+                          for k in keys}
+                    rec["by_category"][c] = {"n": int(len(idx)),
+                                             **{f"{a}-{b}": mean_of(a, Fc) - mean_of(b, Fc) for a, b in pairs}}
+                    print(f"  {c} n {len(idx)}", " ".join(f"{a}-{b} {rec['by_category'][c][f'{a}-{b}']:+.4f}"
+                                                        for a, b in pairs), flush=True)
             res["datasets"][ds] = rec
             print(ds, n, " | ".join(f"{k} {rec[k]['mean']:+.4f} [{rec[k]['ci'][0]:+.4f}, {rec[k]['ci'][1]:+.4f}] "
                                     f"p={rec[k]['p']:.4f}" for k in point), flush=True)
@@ -164,11 +184,13 @@ def main():
     for ds in args.datasets:
         print(ds, " ".join(f"{k}:{'*' if res['datasets'][ds][k]['holm_sig'] else '-'}({res['datasets'][ds][k]['p_holm']:.4f})"
                            for k in res["datasets"][ds] if isinstance(res["datasets"][ds][k], dict) and "p_holm" in res["datasets"][ds][k]))
-    od = ROOT / "results" / "dec24_heldout_holm"
+    od = Path(args.out_dir)
     od.mkdir(parents=True, exist_ok=True)
     name = "heldout_holm.json" if args.measure == "fmax" else f"heldout_holm_{args.measure}.json"
     if args.b != 2000:
         name = name.replace(".json", f"_b{args.b}.json")
+    if args.boot != "iid":
+        name = name.replace(".json", f"_{args.boot}.json")
     (od / name).write_text(json.dumps(res, indent=1))
     print("wrote", od / name, "tests", len(tests))
 

@@ -48,6 +48,7 @@ import numpy as np
 
 from sodsam import data, metrics
 from dec26_rungs import _curves, has_maps, pval
+import boot_weights
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ["DUTS-TE", "ECSSD", "DUT-OMRON", "PASCAL-S", "HKU-IS"]
@@ -91,6 +92,9 @@ def main():
                     help="'v': the Dec 30 evening follow-up runs samba_thur{A,B}v_* (jobs/dec30/thurcv_v.sbatch), whose "
                          "epoch was selected on 600 held-out images of the training half; decided after the first "
                          "analysis, so its reading is exploratory")
+    ap.add_argument("--boot", choices=boot_weights.MODES, default="iid",
+                    help="image resampling on THUR15K (scripts/boot_weights.py): iid as before, strata within its five "
+                         "categories, or cluster over them; strata and cluster also add per-category gains")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
     global THUR
@@ -105,6 +109,8 @@ def main():
     ref = json.loads(Path(args.ref).read_text())
     res = {"b": args.b, "smoke": args.smoke, "duts": DUTS, "thur": THUR, "datasets": {}, "checks": [],
            "reading": __doc__.split("Reading, fixed")[1].split("Checks")[0].strip()}
+    if args.boot != "iid":
+        res["boot"] = args.boot
     tags = [t for g in DUTS.values() for t in g] + [t for g in THUR.values() for pair in g for t in pair]
     for t in tags:
         for ds in VAL:
@@ -170,10 +176,13 @@ def main():
                     res["checks"].append(f"{ds} {g} ftune mean as rungs_dec27b")
                 assert abs(Vs.mean() - ref["datasets"][ds]["ftune"]["means"]["sod"]) < 1e-9, ds
             rng = np.random.default_rng(0)
+            draw = boot_weights.sampler(ids, args.boot, ds)
+            if args.boot != "iid" and ds == "THUR15K" and not args.smoke:
+                assert len(boot_weights.categories(ids)[0]) == 5, boot_weights.categories(ids)[0]
             gain_d = {g: [] for g in GROUPS}
             diff_d = {m: [] for m in ("dec", "lora")}
             for _ in range(args.b):
-                w = np.bincount(rng.integers(0, n, size=n), minlength=n) / n
+                w = draw(rng)
                 base = w @ Vs
                 gm = {}
                 for g in GROUPS:
@@ -193,6 +202,13 @@ def main():
                 d = np.array(diff_d[m])
                 rec["thur-duts"][m] = {"mean": means[f"thur_{m}"] - means[f"duts_{m}"],
                                        "ci": [float(x) for x in np.percentile(d, [2.5, 97.5])], "p": float(pval(d))}
+            if args.boot != "iid" and ds == "THUR15K":                           # point gains within each category
+                rec["by_category"] = {}
+                for c, idx in zip(*boot_weights.categories(ids)):
+                    gc = {g: float(V[g][idx].mean() - Vs[idx].mean()) for g in GROUPS}
+                    rec["by_category"][c] = {"n": int(len(idx)), "gain": gc,
+                                             **{f"thur-duts {m}": gc[f"thur_{m}"] - gc[f"duts_{m}"] for m in ("dec", "lora")}}
+                    print(f"  {c} n {len(idx)}", " ".join(f"{g} {gc[g]:+.4f}" for g in GROUPS), flush=True)
             res["datasets"][ds] = rec
             print(ds, f"n {n} sod {Vs.mean():.4f}", " ".join(f"{g} {rec['gain'][g]['mean']:+.4f}" for g in GROUPS),
                   " ".join(f"thur-duts {m} {rec['thur-duts'][m]['mean']:+.4f} [{rec['thur-duts'][m]['ci'][0]:+.4f}, "
