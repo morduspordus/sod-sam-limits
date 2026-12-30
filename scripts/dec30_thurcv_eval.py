@@ -87,8 +87,17 @@ def main():
     ap.add_argument("--smoke", type=int, default=0, help="first N images per set; no checks")
     ap.add_argument("--ref", default=str(ROOT / "results" / "dec26_rungs" / "rungs_dec27b.json"))
     ap.add_argument("--out", required=True)
+    ap.add_argument("--thur-fold-suffix", default="",
+                    help="'v': the Dec 30 evening follow-up runs samba_thur{A,B}v_* (jobs/dec30/thurcv_v.sbatch), whose "
+                         "epoch was selected on 600 held-out images of the training half; decided after the first "
+                         "analysis, so its reading is exploratory")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
+    global THUR
+    if args.thur_fold_suffix:
+        x = args.thur_fold_suffix
+        THUR = {f"thur_{m}": [(f"samba_thurA{x}_{m}_s{s}", f"samba_thurB{x}_{m}_s{s}") for s in S3]
+                for m in ("dec", "lora")}
     lim = (lambda ids: ids[:args.smoke]) if args.smoke else (lambda ids: ids)
     import dec30_thur_cv
     if not args.smoke:

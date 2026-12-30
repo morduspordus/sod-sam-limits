@@ -28,6 +28,23 @@ import dec24_thur_run  # noqa: E402
 NAME = "THUR15K"
 HALVES = {"THUR15K-A": 3117, "THUR15K-B": -3117}
 SEED = 30
+# Dec 30 evening (follow-up, decided after the first analysis: every THUR-trained epoch was below the untrained SAM on
+# MSOD + MSRA-B1K, so selection there kept the untrained SAM in all 12 runs). Each half is split once more into a fixed
+# 600-image validation part (v), which selects the epoch, and the rest (t), which trains; the other half stays the test.
+NESTED = {f"{h}{k}": (h, size, SEED + 1 + j) for j, h in enumerate(HALVES) for k, size in (("v", 600), ("t", -600))}
+
+
+def _nested_list_ids(orig):
+    import numpy as np
+
+    def list_ids(name):
+        if name not in NESTED:
+            return orig(name)
+        parent, size, seed = NESTED[name]
+        ids = orig(parent)
+        chosen = np.random.default_rng(seed).choice(ids, abs(size), replace=False).tolist()
+        return sorted(chosen) if size > 0 else sorted(set(ids) - set(chosen))
+    return list_ids
 
 
 def register():
@@ -35,12 +52,17 @@ def register():
     for h, size in HALVES.items():
         data.DATASETS[h] = data.DATASETS[NAME]
         data.SUBSETS[h] = (NAME, size, SEED)
+    for h in NESTED:
+        data.DATASETS[h] = data.DATASETS[NAME]
+    if not getattr(data.list_ids, "_nested", False):
+        data.list_ids = _nested_list_ids(data.list_ids)
+        data.list_ids._nested = True
 
 
 def link(sod):
     src = data.OUT_ROOT / sod / NAME
     assert (src / "sod").is_dir(), src
-    for h in HALVES:
+    for h in list(HALVES) + list(NESTED):
         dst = data.OUT_ROOT / sod / h
         if dst.is_symlink() or dst.exists():
             assert os.path.realpath(dst) == os.path.realpath(src), (dst, os.path.realpath(dst), src)
@@ -63,6 +85,16 @@ def check(sod):
             assert s.shape == g.shape, (h, i, s.shape, g.shape)
         cats = sorted({i.split("_")[0] for i in ids})
         print(f"{h}: {len(ids)} ids, categories {cats}, first {ids[:3]}", flush=True)
+    for h, ids in (("THUR15K-A", a), ("THUR15K-B", b)):
+        v, t = data.list_ids(h + "v"), data.list_ids(h + "t")
+        assert len(v) == 600 and len(t) == len(ids) - 600, (h, len(v), len(t))
+        assert not set(v) & set(t) and sorted(set(v) | set(t)) == ids, h
+        assert v == data.list_ids(h + "v") and t == data.list_ids(h + "t"), h
+        for i in v[:5] + t[:5]:
+            s = data.read_png(data.run_dir(sod, h + "v", "sod") / f"{i}.png")
+            assert s.shape == data.load_gt(h + "v", i).shape, (h, i)
+        print(f"{h}v: {len(v)} ids, {h}t: {len(t)} ids, categories in v "
+              f"{sorted({i.split('_')[0] for i in v})}", flush=True)
     print("THURCV_CHECK_OK", flush=True)
 
 
