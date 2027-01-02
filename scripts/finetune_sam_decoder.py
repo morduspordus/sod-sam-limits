@@ -111,6 +111,12 @@ def logit_prompt(sod_c, device):
 
 
 IMAGE_ONLY = False     # --image-only (set in main): no zoom-in crop and no mask prompt, so nothing of the SOD map
+# Jan 1 (CVIU review dec30b r01 M5: SAM-free learners end below the map they refine): --residual makes the output the
+# SOD map's logit plus the network's output times a scalar gate GATE that starts at 0, so before training every network,
+# SAM's or a control, outputs the SOD map itself (up to the clip to [0.01, 0.99] and 0 outside the zoom-in crop), and
+# epoch -1 competes in the selection. The gate is trained at --gate-lr without weight decay and saved with the model.
+RESIDUAL = False
+GATE = None
 # Dec 22 (CVIU review, adapted SAMs with the box prompt): "soft" is the paper's first prompt; "logit_box" is the box
 # prompt (run_sam.py mask_zoom_logit_box = SamRunner.from_zoom(mode="logit", box=True)): the logit encoding of the map
 # plus the box of the thresholded map in the crop's coordinates, embedded exactly as SAM2ImagePredictor.predict does.
@@ -154,6 +160,9 @@ def forward(runner, img, sod, grad_encoder=False):
             image_pe=model.sam_prompt_encoder.get_dense_pe(), sparse_prompt_embeddings=sparse,
             dense_prompt_embeddings=dense, multimask_output=False, repeat_image=False, high_res_features=high_res)
     logits = F.interpolate(low.float(), size=img.shape[:2], mode="bilinear", align_corners=False)[0, 0]
+    if RESIDUAL:       # the SOD map's logit (map / 255 clipped to [0.01, 0.99]) plus the gated network output
+        s = np.clip(sod.astype(np.float32) / 255.0, 0.01, 0.99)
+        logits = torch.from_numpy(np.log(s / (1 - s))).to(logits.device) + GATE * logits
     return logits, crop
 
 
@@ -234,13 +243,19 @@ def main():
                     help="Dec 20 review: SAM sees only the image (whole image, no mask prompt); the SOD map is not used")
     ap.add_argument("--prompt", choices=["soft", "logit_box"], default="soft",
                     help="Dec 22: soft = the paper's first prompt; logit_box = the box prompt (mask_zoom_logit_box)")
+    ap.add_argument("--residual", action="store_true",
+                    help="Jan 1: output = the SOD map's logit + a gate (starting at 0) times the network's output")
+    ap.add_argument("--gate-lr", type=float, default=1e-2, help="--residual: peak learning rate of the gate")
     ap.add_argument("--image-size", type=int, default=1024,
                     help="Dec 24 (reviews dec24f): SAM 2's input size for the non-SAM control (imagenet_hiera_timm only): "
                          "the model is built with model.image_size = this, the predictor's feature sizes and the mask "
                          "prompt (image_size / 4) follow it; 1024 = SAM 2.1 as released")
     args = ap.parse_args()
-    global IMAGE_ONLY, PROMPT, MASK_SIZE
+    global IMAGE_ONLY, PROMPT, MASK_SIZE, RESIDUAL, GATE
     IMAGE_ONLY = args.image_only
+    RESIDUAL = args.residual
+    assert not (RESIDUAL and IMAGE_ONLY), "--residual needs the SOD map"
+    assert not RESIDUAL or args.no_dyn_fallback, "--residual runs use --no-dyn-fallback (one output token for all)"
     PROMPT = args.prompt
     assert args.image_size == 1024 or args.init == "imagenet_hiera_timm", "--image-size is for the non-SAM control"
     assert args.image_size % 32 == 0, "the trunk downsamples by 32"
@@ -372,13 +387,18 @@ def main():
     steps = args.epochs * (len(ids) // args.accum)
     groups = [{"params": list(dec.parameters()) + extra_par, "lr": args.lr}] + (
         [{"params": lora, "lr": args.lora_lr}] if lora else [])
+    if RESIDUAL:
+        GATE = torch.nn.Parameter(torch.zeros((), device=runner.device))
+        groups.append({"params": [GATE], "lr": args.gate_lr, "weight_decay": 0.0})
     opt = torch.optim.AdamW(groups, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[g["lr"] for g in groups], total_steps=max(steps, 1),
                                                 pct_start=0.1)
     out = Path(__file__).resolve().parents[1] / "results" / "samft"
     out.mkdir(parents=True, exist_ok=True)
     trained = {"dec": dec, **({"lora": torch.nn.ParameterList(lora)} if lora else {}), **extra_mods}
-    snapshot = lambda: {k: copy.deepcopy(m.state_dict()) for k, m in trained.items()}
+    if RESIDUAL:
+        trained["gate"] = torch.nn.ParameterList([GATE])
+    snapshot =lambda: {k: copy.deepcopy(m.state_dict()) for k, m in trained.items()}
     if args.eval_only:
         best_state = torch.load(out / f"{args.tag}.pt", map_location="cpu")
         assert set(best_state) == set(trained), (set(best_state), set(trained))
@@ -419,7 +439,7 @@ def main():
         f = float(np.mean([v["Fmax"] for v in val.values()]))
         log.append({"epoch": ep, "loss": tot / max(n, 1), "val": val, "seconds": time.time() - t0})
         print(f"epoch {ep} loss {tot / max(n, 1):.4f} val F " + " ".join(f"{d}:{v['Fmax']:.4f}" for d, v in val.items())
-              + f" ({time.time() - t0:.0f}s)", flush=True)
+              + f" ({time.time() - t0:.0f}s)" + (f" gate {GATE.item():+.4f}" if RESIDUAL else ""), flush=True)
         if f > best_f:
             best_f = f
             best_state = snapshot()

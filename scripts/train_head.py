@@ -31,15 +31,34 @@ from sodsam import data, metrics, pipeline
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
-GROUPS = {"rgb": [0, 1, 2], "sod": [3], "sam": [4, 5, 6, 7]}     # channels of features()
+GROUPS = {"rgb": [0, 1, 2], "sod": [3], "sam": [4, 5, 6, 7], "vote": [8]}     # channels of features()
+# Jan 1 (CVIU review dec30b r01 M1: the learned frozen-SAM probe falls below the three-parameter vote): --vote-residual
+# gives the head the vote's binary map (the paper's tuned vote, saved as <sod>/<ds>/gc_zoom by save_maps.py) as a
+# ninth input channel and makes its output the vote plus a learned correction, logit = VOTE_SCALE (2 v - 1) + g f(x),
+# with the gate g a scalar that starts at 0 (VoteResHead). At the start the head's map is the vote itself, and epoch -1
+# (before training) competes in the epoch selection, so on the selection images it cannot end below the vote. At test
+# time the correction f(x), computed at the head's 352 x 352, is resized and added to the vote's logit at full size.
+# Off (default): the paper's head, unchanged.
+VOTE_RES = False
+VOTE_SUB = "gc_zoom"
+VOTE_SCALE = 4.0
 
 
 def channels(inputs):
     return sorted(c for g in inputs for c in GROUPS[g])
 
 
+def add_vote(inp, sod_model, dataset, id_):
+    """With --vote-residual, the vote's saved binary map as inp["vote"] (uint8, same size as the SOD map)."""
+    if VOTE_RES:
+        v = data.read_png(data.run_dir(sod_model, dataset, VOTE_SUB) / f"{id_}.png")
+        assert v.shape == inp["sod"].shape, (dataset, id_, v.shape, inp["sod"].shape)
+        inp["vote"] = v
+    return inp
+
+
 def features(inp, size):
-    """8 x size x size float32 input tensor of one image (probs required)."""
+    """8 x size x size float32 input tensor of one image (probs required); 9 with the vote (inp["vote"], add_vote)."""
     img = cv2.resize(inp["img"], (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
     img = (img - MEAN) / STD
     s = cv2.resize(inp["sod"], (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
@@ -47,7 +66,10 @@ def features(inp, size):
     n = cv2.resize(n, (size, size), interpolation=cv2.INTER_LINEAR)
     pr = [cv2.resize(p, (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0
           for p in inp["probs"]]
-    return np.concatenate([img.transpose(2, 0, 1), s[None], n[None], np.stack(pr)]).astype(np.float32)
+    parts = [img.transpose(2, 0, 1), s[None], n[None], np.stack(pr)]
+    if inp.get("vote") is not None:
+        parts.append(cv2.resize(inp["vote"], (size, size), interpolation=cv2.INTER_LINEAR).astype(np.float32)[None] / 255.0)
+    return np.concatenate(parts).astype(np.float32)
 
 
 def split_spec(spec):
@@ -136,6 +158,7 @@ class SodSamSet(Dataset):
         inp = pipeline.load_inputs(self.sod_model, self.dataset, self.prompt, id_)
         if inp["probs"] is None:
             raise FileNotFoundError(f"no SAM probabilities for {self.dataset}/{id_}")
+        add_vote(inp, self.sod_model, self.dataset, id_)
         x = features(inp, self.size)[self.chans]
         gt = cv2.resize(inp["gt"].astype(np.float32), (self.size, self.size), interpolation=cv2.INTER_LINEAR)
         flip = self.train and np.random.rand() < 0.5
@@ -189,6 +212,25 @@ class Head(nn.Module):
         return self.out(x)
 
 
+class VoteResHead(nn.Module):
+    """--vote-residual: the gated correction g f(x) of a paper's Head f; the caller adds the vote's logit
+    VOTE_SCALE (2 v - 1) (vote_logit at the head's size in training, at full size in predict_maps). g starts at 0."""
+
+    def __init__(self, **kw):
+        super().__init__()
+        self.net = Head(**kw)
+        self.emb = self.net.emb
+        self.gate = nn.Parameter(torch.zeros(1))
+
+    def forward(self, x, e=None):
+        return self.gate * self.net(x, e)
+
+
+def vote_logit(v):
+    """The vote's logit from its map in [0, 1] (a tensor at the head's size, or a full-size array)."""
+    return VOTE_SCALE * (2 * v - 1)
+
+
 def loss_fn(logit, gt):
     bce = F.binary_cross_entropy_with_logits(logit, gt)
     p = torch.sigmoid(logit)
@@ -210,14 +252,21 @@ def predict_maps(net, sod_model, dataset, size, device, out_dir=None, chans=None
     perm = embed_perm_map(sod_model, dataset, prompt) if (net.emb and embed_perm) else None
     for id_ in ids:
         inp = pipeline.load_inputs(sod_model, dataset, prompt, id_)
+        add_vote(inp, sod_model, dataset, id_)
         x = features(inp, size)
         x = torch.from_numpy(x if chans is None else x[chans])[None].to(device)
         eid = perm[id_] if perm is not None else id_
         e = torch.from_numpy(get_embed(dataset, eid))[None].to(device) if net.emb else None
-        with torch.autocast(device, dtype=torch.bfloat16):
-            p = torch.sigmoid(net(x, e).float())[0, 0].cpu().numpy()
         h, w = inp["sod"].shape
-        m = (cv2.resize(p, (w, h), interpolation=cv2.INTER_LINEAR) * 255).round().astype(np.uint8)
+        if VOTE_RES:        # the vote's logit at full size plus the resized correction
+            with torch.autocast(device, dtype=torch.bfloat16):
+                c = net(x, e).float()[0, 0].cpu().numpy()
+            z = vote_logit(inp["vote"].astype(np.float32) / 255.0) + cv2.resize(c, (w, h), interpolation=cv2.INTER_LINEAR)
+            m = (255.0 / (1.0 + np.exp(-z))).round().astype(np.uint8)
+        else:
+            with torch.autocast(device, dtype=torch.bfloat16):
+                p = torch.sigmoid(net(x, e).float())[0, 0].cpu().numpy()
+            m = (cv2.resize(p, (w, h), interpolation=cv2.INTER_LINEAR) * 255).round().astype(np.uint8)
         if out_dir is not None:
             data.write_png(out_dir / f"{id_}.png", m)
         per.append(metrics.image_scores(m, inp["gt"]))
@@ -260,21 +309,33 @@ def main():
     ap.add_argument("--embed-source", choices=["sam", "dinov2", "dinov2full"], default="sam",
                     help="Dec 25: with --sam-embed, the embedding fed to the head: SAM 2.1's (default) or DINOv2's "
                          "(scripts/dinov2_embed.py), as a control with a strong frozen feature that is not SAM's")
+    ap.add_argument("--vote-residual", action="store_true",
+                    help="Jan 1: the vote (gc_zoom maps) as a ninth input and the output = the vote + a gated "
+                         "correction that starts at 0 (VoteResHead); epoch -1 (the vote itself) competes in the selection")
+    ap.add_argument("--gate-lr", type=float, default=1e-2, help="--vote-residual: peak learning rate of the gate g")
     args = ap.parse_args()
-    global EMBED_SOURCE
+    global EMBED_SOURCE, VOTE_RES
     EMBED_SOURCE = args.embed_source
+    VOTE_RES = args.vote_residual
     assert args.embed_source == "sam" or args.sam_embed, "--embed-source dinov2 needs --sam-embed"
+    assert not VOTE_RES or "vote" not in args.inputs, "--vote-residual adds the vote input itself"
+    assert "vote" not in args.inputs or VOTE_RES, "the vote input needs --vote-residual"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
-    chans = channels(args.inputs)
+    chans = channels(args.inputs + (["vote"] if VOTE_RES else []))
     tag = args.tag or f"{args.sod_model}_head"
     ckpt_dir = Path(__file__).resolve().parents[1] / "results" / "head"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     emb = EMBED_DIM[EMBED_SOURCE] if args.sam_embed else 0
+
+    def build():
+        kw = dict(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb)
+        return (VoteResHead(**kw) if VOTE_RES else Head(**kw)).to(device)
+
     if args.eval_only:
-        net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb).to(device)
+        net = build()
         net.load_state_dict(torch.load(args.eval_only, map_location=device))   # strict: architecture must match
         test = {}
         for ds in args.val_datasets + args.test_datasets:
@@ -300,12 +361,27 @@ def main():
     print("training images", len(train), {spec: len(p) for spec, p in zip(args.train_dataset, parts)}, flush=True)
     loader = DataLoader(train, batch_size=args.batch, shuffle=True, num_workers=args.workers,
                         drop_last=True, pin_memory=device == "cuda", persistent_workers=args.workers > 0)
-    net = Head(cin=len(chans), ch=tuple(c * args.width for c in (32, 64, 128, 256)), emb=emb).to(device)
+    net = build()
     print("parameters", sum(p.numel() for p in net.parameters()), flush=True)
-    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * len(loader),
+    if VOTE_RES:       # the gate at its own rate, without weight decay
+        opt = torch.optim.AdamW([{"params": list(net.net.parameters()), "lr": args.lr, "weight_decay": 1e-4},
+                                 {"params": [net.gate], "lr": args.gate_lr, "weight_decay": 0.0}])
+        max_lr = [args.lr, args.gate_lr]
+    else:
+        opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
+        max_lr = args.lr
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lr, total_steps=args.epochs * len(loader),
                                                 pct_start=0.1)
     best, log, t0 = -1.0, [], time.time()
+    vi = chans.index(GROUPS["vote"][0]) if VOTE_RES else None        # the vote's channel in x
+    if VOTE_RES:       # epoch -1: the untrained head, i.e. the vote itself, competes in the selection
+        val = {ds: predict_maps(net, args.sod_model, ds, args.size, device, chans=chans, prompt=args.prompt,
+                                embed_perm=args.embed_perm)
+               for ds in args.val_datasets}
+        best = float(np.mean([v["Fmax"] for v in val.values()]))
+        log.append({"epoch": -1, "loss": None, "val": val, "seconds": time.time() - t0})
+        print("epoch -1 (the vote) val F " + " ".join(f"{ds}:{v['Fmax']:.4f}" for ds, v in val.items()), flush=True)
+        torch.save(net.state_dict(), ckpt_dir / f"{tag}.pt")
     for ep in range(args.epochs):
         net.train()
         tot = 0.0
@@ -314,6 +390,8 @@ def main():
             e = e.to(device, non_blocking=True) if emb else None
             with torch.autocast(device, dtype=torch.bfloat16):
                 logit = net(x, e)
+            if VOTE_RES:
+                logit = vote_logit(x[:, vi:vi + 1]) + logit.float()
             loss = loss_fn(logit.float(), gt)
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -326,7 +404,7 @@ def main():
         f = float(np.mean([v["Fmax"] for v in val.values()]))
         log.append({"epoch": ep, "loss": tot / len(loader), "val": val, "seconds": time.time() - t0})
         print(f"epoch {ep} loss {tot / len(loader):.4f} val F " + " ".join(f"{ds}:{v['Fmax']:.4f}" for ds, v in val.items())
-              + f" ({time.time() - t0:.0f}s)", flush=True)
+              + f" ({time.time() - t0:.0f}s)" + (f" gate {net.gate.item():+.4f}" if VOTE_RES else ""), flush=True)
         if f > best:
             best = f
             torch.save(net.state_dict(), ckpt_dir / f"{tag}.pt")
@@ -336,8 +414,11 @@ def main():
         test[ds] = predict_maps(net, args.sod_model, ds, args.size, device, data.run_dir(tag, split_spec(ds)[0], "sod"),
                                 chans, args.prompt, live=args.embed_live, embed_perm=args.embed_perm)
         print(metrics.format_row(f"{ds} {tag}", test[ds]), flush=True)
-    (ckpt_dir / f"{tag}.json").write_text(json.dumps({"args": vars(args), "best_val_F": best, "log": log,
-                                                      "test": test}, indent=1))
+    rec = {"args": vars(args), "best_val_F": best, "log": log, "test": test}
+    if VOTE_RES:
+        rec["best_epoch"] = max(log, key=lambda r: np.mean([v["Fmax"] for v in r["val"].values()]))["epoch"]
+        rec["gate"] = float(net.gate.item())
+    (ckpt_dir / f"{tag}.json").write_text(json.dumps(rec, indent=1))
 
 
 if __name__ == "__main__":
