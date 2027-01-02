@@ -96,14 +96,20 @@ GROUPS = {   # name -> list of (benchmark tag, held-out tag, validation tag)
     "dec4kh": [("none_dec4kh", t + "_rvho", t + "_rv") for t in ("samba_samft", "samba_samft_s1", "samba_samft_s2")],
     "dec4kh_p2": [("none_dec4kh", t + "_rvho", t + "_rv") for t in ("samba_samft_p2", "samba_samft_p2_s1",
                                                                     "samba_samft_p2_s2")],
+    # Jan 1 (review dec30b r01 M1, M5): our first-protocol head as a gated correction of the vote (jobs/jan01/vres_head,
+    # epoch -1 = the vote in the selection), and the adapted networks as gated corrections of the Samba map
+    # (jobs/jan01/resid_lora): SAM + LoRA (lres) and the ImageNet Hiera-L control at 448 px (nres)
+    "vres": [(f"samba_hzvres_s{s}",) * 3 for s in S3],
+    "lres": [(f"samba_oof_lres_s{s}",) * 3 for s in S3],
+    "nres": [(f"nonsam448_res_s{s}",) * 3 for s in S3],
 }
 # Groups added after the Dec 26 results: each draws its run picks from its own generator (seed NEW_SEED), so that every
 # earlier group's resamples, and hence every number of rungs.json of Dec 26 and of the groups added before, stay exactly
 # the same (dinofull keeps the generator rng(1) it had alone in rungs_dec27.json).
-NEW_GROUPS = ["dinofull", "strunk", "vstt", "dec4kh", "dec4kh_p2"]
-NEW_SEED = {"dinofull": 1, "strunk": 2, "vstt": 3, "dec4kh": 4, "dec4kh_p2": 5}
+NEW_GROUPS = ["dinofull", "strunk", "vstt", "dec4kh", "dec4kh_p2", "vres", "lres", "nres"]
+NEW_SEED = {"dinofull": 1, "strunk": 2, "vstt": 3, "dec4kh": 4, "dec4kh_p2": 5, "vres": 6, "lres": 7, "nres": 8}
 P1 = ["head", "dec4k", "oof", "oofemb", "colreg", "dec", "lora", "dino", "fresh", "nosam", "dinonm", "embnm", "dlora", "nonsam",
-      "dinofull", "strunk", "vstt", "dec4kh"]
+      "dinofull", "strunk", "vstt", "dec4kh", "vres", "lres", "nres"]
 P2 = {"head_p2": "head", "dec4k_p2": "dec4k", "oof_p2": "oof", "oofemb_p2": "oofemb", "dec_p2": "dec", "lora_p2": "lora",
       "dec4kh_p2": "dec4kh"}
 # The confirmatory held-out family (Sect. 4.6): its seven rungs. Dec 27 evening (reviews dec27c r1 M3, r2 M1), post hoc:
@@ -118,7 +124,9 @@ CONTROL_PAIRS = [("dinonm", "nosam"), ("embnm", "nosam"), ("dinonm", "embnm"), (
                  ("strunk", "dlora"), ("strunk", "fresh"), ("strunk", "lora"),
                  ("vstt", "oof"), ("vstt", "nosam"), ("vstt", "colreg"),
                  # Dec 27 evening (r2 M5): the training-data contrast off the benchmarks, same network on DUTS-TR vs MSRA-B4K
-                 ("dec", "dec4kh"), ("dec_p2", "dec4kh_p2"), ("oof", "head"), ("oof_p2", "head_p2")]
+                 ("dec", "dec4kh"), ("dec_p2", "dec4kh_p2"), ("oof", "head"), ("oof_p2", "head_p2"),
+                 # Jan 1 (review dec30b r01 M1, M5): the residual probes against their plain counterparts and each other
+                 ("vres", "head"), ("lres", "lora"), ("nres", "nonsam"), ("lres", "nres")]
 FAMILY2 = ["head_p2", "oof_p2", "oofemb_p2", "dec_p2", "lora_p2", "conf_p2"]
 REF_DIRS = [ROOT / "results" / "head", ROOT / "results" / "samft", Path(H) / "up" / "dec26"] + \
            [Path(H) / c / "results" / s for c in ("code_dec18", "code_dec9", "code_dec23") for s in ("head", "samft", "heads")]
