@@ -95,9 +95,16 @@ def main():
     ap.add_argument("--boot", choices=boot_weights.MODES, default="iid",
                     help="image resampling on THUR15K (scripts/boot_weights.py): iid as before, strata within its five "
                          "categories, or cluster over them; strata and cluster also add per-category gains")
+    ap.add_argument("--duts-sub", action="store_true",
+                    help="Dec 30 night (review dec30b r01 M2): the duts groups are the symmetric control runs "
+                         "samba_dsub_{dec,lora}_s0..2 (jobs/dec30/duts_sub.sbatch: 2517 DUTS-TR images, epoch selected "
+                         "on 600 held-out DUTS-TR images) instead of the paper's DUTS-TR decoders; the rungs_dec27b "
+                         "checks of the duts groups are replaced by checks of each run's stored F^max")
     args = ap.parse_args()
     assert metrics.BETA2 == 0.3
-    global THUR
+    global THUR, DUTS
+    if args.duts_sub:
+        DUTS = {f"duts_{m}": [f"samba_dsub_{m}_s{s}" for s in S3] for m in ("dec", "lora")}
     if args.thur_fold_suffix:
         x = args.thur_fold_suffix
         THUR = {f"thur_{m}": [(f"samba_thurA{x}_{m}_s{s}", f"samba_thurB{x}_{m}_s{s}") for s in S3]
@@ -111,6 +118,8 @@ def main():
            "reading": __doc__.split("Reading, fixed")[1].split("Checks")[0].strip()}
     if args.boot != "iid":
         res["boot"] = args.boot
+    if args.duts_sub:
+        res["duts_sub"] = True
     tags = [t for g in DUTS.values() for t in g] + [t for g in THUR.values() for pair in g for t in pair]
     for t in tags:
         for ds in VAL:
@@ -122,10 +131,12 @@ def main():
         print("thresholds (0..255):", json.dumps(res["thresholds"]), flush=True)
         if not args.smoke:
             assert 255 - thr_sod == ref["thresholds"]["sod"] == 231, (thr_sod, ref["thresholds"]["sod"])
-            for g, key in REF_KEY.items():
-                for s, t in enumerate(DUTS[g]):
-                    assert 255 - thr[t] == ref["thresholds"][f"{key}_{s}"], (t, 255 - thr[t])
-            res["checks"].append("Samba and DUTS-TR thresholds as rungs_dec27b")
+            if not args.duts_sub:
+                for g, key in REF_KEY.items():
+                    for s, t in enumerate(DUTS[g]):
+                        assert 255 - thr[t] == ref["thresholds"][f"{key}_{s}"], (t, 255 - thr[t])
+            res["checks"].append("Samba threshold as rungs_dec27b" if args.duts_sub
+                                 else "Samba and DUTS-TR thresholds as rungs_dec27b")
         for ds in BENCH + HR + ["THUR15K"]:
             ids = lim(data.list_ids(ds))
             n = len(ids)
@@ -138,6 +149,10 @@ def main():
                 for t in DUTS[g]:
                     assert has_maps(t, ds), ("missing maps", t, ds)
                     C = curves(pool, t, ds, ids)
+                    if args.duts_sub and not args.smoke:
+                        want = stored_fmax(t, ds)
+                        assert want is not None and abs(C.mean(0).max() - want) < 1e-3, (t, ds, want)
+                        res["checks"].append(f"{ds} {t} F^max as stored")
                     runs[g].append(C[:, thr[t]])
             for g in THUR:
                 runs[g] = []
@@ -170,7 +185,7 @@ def main():
             V = {g: np.stack(runs[g], 1) for g in GROUPS}                         # n x k
             means = {g: float(V[g].mean()) for g in GROUPS}
             if not args.smoke and ds in ref["datasets"]:
-                for g, key in REF_KEY.items():
+                for g, key in (REF_KEY.items() if not args.duts_sub else ()):
                     want = ref["datasets"][ds]["ftune"]["means"][key]
                     assert abs(means[g] - want) < 1e-9, (ds, g, means[g], want)
                     res["checks"].append(f"{ds} {g} ftune mean as rungs_dec27b")
