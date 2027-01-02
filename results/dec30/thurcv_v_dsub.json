@@ -1,0 +1,806 @@
+{
+ "b": 2000,
+ "smoke": 0,
+ "duts": {
+  "duts_dec": [
+   "samba_dsub_dec_s0",
+   "samba_dsub_dec_s1",
+   "samba_dsub_dec_s2"
+  ],
+  "duts_lora": [
+   "samba_dsub_lora_s0",
+   "samba_dsub_lora_s1",
+   "samba_dsub_lora_s2"
+  ]
+ },
+ "thur": {
+  "thur_dec": [
+   [
+    "samba_thurAv_dec_s0",
+    "samba_thurBv_dec_s0"
+   ],
+   [
+    "samba_thurAv_dec_s1",
+    "samba_thurBv_dec_s1"
+   ],
+   [
+    "samba_thurAv_dec_s2",
+    "samba_thurBv_dec_s2"
+   ]
+  ],
+  "thur_lora": [
+   [
+    "samba_thurAv_lora_s0",
+    "samba_thurBv_lora_s0"
+   ],
+   [
+    "samba_thurAv_lora_s1",
+    "samba_thurBv_lora_s1"
+   ],
+   [
+    "samba_thurAv_lora_s2",
+    "samba_thurBv_lora_s2"
+   ]
+  ]
+ },
+ "datasets": {
+  "DUTS-TE": {
+   "n": 5019,
+   "sod": 0.930605343716828,
+   "means": {
+    "duts_dec": 0.9415242738308947,
+    "duts_lora": 0.9451274218665902,
+    "thur_dec": 0.864631664066811,
+    "thur_lora": 0.8172931519040078
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.010918930114066638,
+     "ci": [
+      0.009311799993677147,
+      0.012667580308849555
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.000721669048287801
+    },
+    "duts_lora": {
+     "mean": 0.014522078149762141,
+     "ci": [
+      0.012624891440889735,
+      0.016432433408866676
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0004702746529374439
+    },
+    "thur_dec": {
+     "mean": -0.06597367965001699,
+     "ci": [
+      -0.07109998609287924,
+      -0.06089470990329953
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0023698129306129476
+    },
+    "thur_lora": {
+     "mean": -0.11331219181282026,
+     "ci": [
+      -0.12325888508510197,
+      -0.10358326830067205
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.010732673299532881
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.07689260976408363,
+     "ci": [
+      -0.0818406073848559,
+      -0.07209815546921519
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.1278342699625824,
+     "ci": [
+      -0.137784605621109,
+      -0.11803316819099723
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "ECSSD": {
+   "n": 1000,
+   "sod": 0.9650216618231531,
+   "means": {
+    "duts_dec": 0.9682327578920905,
+    "duts_lora": 0.9682383218566295,
+    "thur_dec": 0.8907954837852133,
+    "thur_lora": 0.8459038582193891
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.0032110960689374357,
+     "ci": [
+      0.0010290554232049276,
+      0.005417864016043193
+     ],
+     "p": 0.00849575212393803,
+     "run_sd": 0.0009469635987445082
+    },
+    "duts_lora": {
+     "mean": 0.003216660033476426,
+     "ci": [
+      0.00039727532092341257,
+      0.006245443945648029
+     ],
+     "p": 0.025487256371814093,
+     "run_sd": 0.00042881505294320937
+    },
+    "thur_dec": {
+     "mean": -0.07422617803793974,
+     "ci": [
+      -0.08465399666373222,
+      -0.06457172329565376
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.003978065949719905
+    },
+    "thur_lora": {
+     "mean": -0.119117803603764,
+     "ci": [
+      -0.13554011657191764,
+      -0.10291904498190503
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.013876228953627674
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.07743727410687717,
+     "ci": [
+      -0.08755282508324341,
+      -0.06790777288043032
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.12233446363724043,
+     "ci": [
+      -0.13852167193054132,
+      -0.10621007088998145
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "DUT-OMRON": {
+   "n": 5168,
+   "sod": 0.8613146648407013,
+   "means": {
+    "duts_dec": 0.8686016163945979,
+    "duts_lora": 0.8747644722363378,
+    "thur_dec": 0.797400405863286,
+    "thur_lora": 0.7323963490395435
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.007286951553896581,
+     "ci": [
+      0.004508240325195307,
+      0.010000628902344004
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0013026784368079245
+    },
+    "duts_lora": {
+     "mean": 0.013449807395636504,
+     "ci": [
+      0.010250773856410957,
+      0.016746245144659742
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0016434293384278765
+    },
+    "thur_dec": {
+     "mean": -0.06391425897741532,
+     "ci": [
+      -0.07159365486031354,
+      -0.056223258969317076
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.006658427853299152
+    },
+    "thur_lora": {
+     "mean": -0.12891831580115776,
+     "ci": [
+      -0.1416501840639279,
+      -0.11532082048139546
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.015296159440003551
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.0712012105313119,
+     "ci": [
+      -0.07867378009885233,
+      -0.06387142360707307
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.14236812319679426,
+     "ci": [
+      -0.15537138850447915,
+      -0.1291785934964595
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "PASCAL-S": {
+   "n": 849,
+   "sod": 0.8927982104521851,
+   "means": {
+    "duts_dec": 0.8957478830538815,
+    "duts_lora": 0.9002298165433698,
+    "thur_dec": 0.8091367787576398,
+    "thur_lora": 0.7713111774215058
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.002949672601696429,
+     "ci": [
+      -0.001391269393616612,
+      0.007497323730243501
+     ],
+     "p": 0.17541229385307347,
+     "run_sd": 0.00025981234420025277
+    },
+    "duts_lora": {
+     "mean": 0.00743160609118465,
+     "ci": [
+      0.002112043607472505,
+      0.012918611487091716
+     ],
+     "p": 0.004497751124437781,
+     "run_sd": 0.002113941894030529
+    },
+    "thur_dec": {
+     "mean": -0.08366143169454532,
+     "ci": [
+      -0.09981353588532667,
+      -0.06883980224533866
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.00942077712774224
+    },
+    "thur_lora": {
+     "mean": -0.12148703303067931,
+     "ci": [
+      -0.14016187249876227,
+      -0.10303411258864614
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.011943980762557382
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.08661110429624175,
+     "ci": [
+      -0.10198338688683996,
+      -0.07309570285094145
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.12891863912186396,
+     "ci": [
+      -0.14684209355070618,
+      -0.11070083562145776
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "HKU-IS": {
+   "n": 4447,
+   "sod": 0.9519172324710444,
+   "means": {
+    "duts_dec": 0.952554232493637,
+    "duts_lora": 0.9538873090519246,
+    "thur_dec": 0.8454975475205806,
+    "thur_lora": 0.8140863551177129
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.0006370000225925931,
+     "ci": [
+      -0.0011786119158910535,
+      0.0023437256137680044
+     ],
+     "p": 0.456271864067966,
+     "run_sd": 0.0014506066326150178
+    },
+    "duts_lora": {
+     "mean": 0.00197007658088022,
+     "ci": [
+      0.0006727943990178676,
+      0.003326503478616016
+     ],
+     "p": 0.006496751624187906,
+     "run_sd": 0.0004958180145365542
+    },
+    "thur_dec": {
+     "mean": -0.10641968495046383,
+     "ci": [
+      -0.1112980085609219,
+      -0.10169906903543124
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0036497330219056046
+    },
+    "thur_lora": {
+     "mean": -0.13783087735333155,
+     "ci": [
+      -0.1519745193588929,
+      -0.12351533379777635
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.018699127183409502
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.10705668497305643,
+     "ci": [
+      -0.11186932369889478,
+      -0.10232123346731828
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.13980095393421177,
+     "ci": [
+      -0.1541471787896737,
+      -0.1256948559814383
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "HRSOD-TE-1k": {
+   "n": 400,
+   "sod": 0.9427610762622993,
+   "means": {
+    "duts_dec": 0.9637011181818446,
+    "duts_lora": 0.9625852815166586,
+    "thur_dec": 0.8905654948973393,
+    "thur_lora": 0.8546989022305554
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.020940041919545238,
+     "ci": [
+      0.015623605585224071,
+      0.02692442587730897
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0006352403887515648
+    },
+    "duts_lora": {
+     "mean": 0.01982420525435924,
+     "ci": [
+      0.011907237476620317,
+      0.02762392396710088
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0015716188656567764
+    },
+    "thur_dec": {
+     "mean": -0.05219558136496005,
+     "ci": [
+      -0.07116355392546303,
+      -0.03566397860087133
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0056918809698914535
+    },
+    "thur_lora": {
+     "mean": -0.08806217403174388,
+     "ci": [
+      -0.11410297271581396,
+      -0.06432515046819634
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.012236514493476505
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.07313562328450529,
+     "ci": [
+      -0.09180336430181023,
+      -0.05689890828893993
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.10788637928610312,
+     "ci": [
+      -0.1350856024178176,
+      -0.08458268065370972
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "UHRSD-TE-1k": {
+   "n": 988,
+   "sod": 0.9352809889186161,
+   "means": {
+    "duts_dec": 0.9473935226247993,
+    "duts_lora": 0.9483617427210083,
+    "thur_dec": 0.816095980741361,
+    "thur_lora": 0.7522300377664519
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 6,
+    "thur_lora": 6
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.012112533706183148,
+     "ci": [
+      0.009022732457054466,
+      0.015406741143286983
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0008246717914832593
+    },
+    "duts_lora": {
+     "mean": 0.013080753802392153,
+     "ci": [
+      0.00889342672013602,
+      0.01738506516870157
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0012809549562721601
+    },
+    "thur_dec": {
+     "mean": -0.11918500817725508,
+     "ci": [
+      -0.13392662973363048,
+      -0.10430553911727866
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0057059541307120775
+    },
+    "thur_lora": {
+     "mean": -0.1830509511521642,
+     "ci": [
+      -0.20879521451664487,
+      -0.15787098002771896
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.0268378183428002
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": -0.13129754188343823,
+     "ci": [
+      -0.14596665050817717,
+      -0.11685368900753959
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": -0.19613170495455634,
+     "ci": [
+      -0.22161976841278488,
+      -0.17091702949661627
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  },
+  "THUR15K": {
+   "n": 6233,
+   "sod": 0.8074950724464225,
+   "means": {
+    "duts_dec": 0.8084279145638036,
+    "duts_lora": 0.8122352220712494,
+    "thur_dec": 0.8791745990265687,
+    "thur_lora": 0.8969504754908965
+   },
+   "runs": {
+    "duts_dec": 3,
+    "duts_lora": 3,
+    "thur_dec": 3,
+    "thur_lora": 3
+   },
+   "gain": {
+    "duts_dec": {
+     "mean": 0.0009328421173810941,
+     "ci": [
+      -0.0005788928926954956,
+      0.002379613459616664
+     ],
+     "p": 0.20939530234882558,
+     "run_sd": 0.0007042576264867213
+    },
+    "duts_lora": {
+     "mean": 0.004740149624826939,
+     "ci": [
+      0.0026635380212551795,
+      0.006895139507831846
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.001247493428124247
+    },
+    "thur_dec": {
+     "mean": 0.0716795265801462,
+     "ci": [
+      0.06627701185877065,
+      0.07690891021749849
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.001306214463441952
+    },
+    "thur_lora": {
+     "mean": 0.08945540304447397,
+     "ci": [
+      0.08285745078895466,
+      0.09634108724973958
+     ],
+     "p": 0.0004997501249375312,
+     "run_sd": 0.004282748829766417
+    }
+   },
+   "thur-duts": {
+    "dec": {
+     "mean": 0.07074668446276511,
+     "ci": [
+      0.06553032187559309,
+      0.07587403673731212
+     ],
+     "p": 0.0004997501249375312
+    },
+    "lora": {
+     "mean": 0.08471525341964703,
+     "ci": [
+      0.07826405166365885,
+      0.0914979013260255
+     ],
+     "p": 0.0004997501249375312
+    }
+   }
+  }
+ },
+ "checks": [
+  "Samba threshold as rungs_dec27b",
+  "DUTS-TE samba_dsub_dec_s0 F^max as stored",
+  "DUTS-TE samba_dsub_dec_s1 F^max as stored",
+  "DUTS-TE samba_dsub_dec_s2 F^max as stored",
+  "DUTS-TE samba_dsub_lora_s0 F^max as stored",
+  "DUTS-TE samba_dsub_lora_s1 F^max as stored",
+  "DUTS-TE samba_dsub_lora_s2 F^max as stored",
+  "DUTS-TE samba_thurAv_dec_s0 F^max as stored",
+  "DUTS-TE samba_thurBv_dec_s0 F^max as stored",
+  "DUTS-TE samba_thurAv_dec_s1 F^max as stored",
+  "DUTS-TE samba_thurBv_dec_s1 F^max as stored",
+  "DUTS-TE samba_thurAv_dec_s2 F^max as stored",
+  "DUTS-TE samba_thurBv_dec_s2 F^max as stored",
+  "DUTS-TE samba_thurAv_lora_s0 F^max as stored",
+  "DUTS-TE samba_thurBv_lora_s0 F^max as stored",
+  "DUTS-TE samba_thurAv_lora_s1 F^max as stored",
+  "DUTS-TE samba_thurBv_lora_s1 F^max as stored",
+  "DUTS-TE samba_thurAv_lora_s2 F^max as stored",
+  "DUTS-TE samba_thurBv_lora_s2 F^max as stored",
+  "ECSSD samba_dsub_dec_s0 F^max as stored",
+  "ECSSD samba_dsub_dec_s1 F^max as stored",
+  "ECSSD samba_dsub_dec_s2 F^max as stored",
+  "ECSSD samba_dsub_lora_s0 F^max as stored",
+  "ECSSD samba_dsub_lora_s1 F^max as stored",
+  "ECSSD samba_dsub_lora_s2 F^max as stored",
+  "ECSSD samba_thurAv_dec_s0 F^max as stored",
+  "ECSSD samba_thurBv_dec_s0 F^max as stored",
+  "ECSSD samba_thurAv_dec_s1 F^max as stored",
+  "ECSSD samba_thurBv_dec_s1 F^max as stored",
+  "ECSSD samba_thurAv_dec_s2 F^max as stored",
+  "ECSSD samba_thurBv_dec_s2 F^max as stored",
+  "ECSSD samba_thurAv_lora_s0 F^max as stored",
+  "ECSSD samba_thurBv_lora_s0 F^max as stored",
+  "ECSSD samba_thurAv_lora_s1 F^max as stored",
+  "ECSSD samba_thurBv_lora_s1 F^max as stored",
+  "ECSSD samba_thurAv_lora_s2 F^max as stored",
+  "ECSSD samba_thurBv_lora_s2 F^max as stored",
+  "DUT-OMRON samba_dsub_dec_s0 F^max as stored",
+  "DUT-OMRON samba_dsub_dec_s1 F^max as stored",
+  "DUT-OMRON samba_dsub_dec_s2 F^max as stored",
+  "DUT-OMRON samba_dsub_lora_s0 F^max as stored",
+  "DUT-OMRON samba_dsub_lora_s1 F^max as stored",
+  "DUT-OMRON samba_dsub_lora_s2 F^max as stored",
+  "DUT-OMRON samba_thurAv_dec_s0 F^max as stored",
+  "DUT-OMRON samba_thurBv_dec_s0 F^max as stored",
+  "DUT-OMRON samba_thurAv_dec_s1 F^max as stored",
+  "DUT-OMRON samba_thurBv_dec_s1 F^max as stored",
+  "DUT-OMRON samba_thurAv_dec_s2 F^max as stored",
+  "DUT-OMRON samba_thurBv_dec_s2 F^max as stored",
+  "DUT-OMRON samba_thurAv_lora_s0 F^max as stored",
+  "DUT-OMRON samba_thurBv_lora_s0 F^max as stored",
+  "DUT-OMRON samba_thurAv_lora_s1 F^max as stored",
+  "DUT-OMRON samba_thurBv_lora_s1 F^max as stored",
+  "DUT-OMRON samba_thurAv_lora_s2 F^max as stored",
+  "DUT-OMRON samba_thurBv_lora_s2 F^max as stored",
+  "PASCAL-S samba_dsub_dec_s0 F^max as stored",
+  "PASCAL-S samba_dsub_dec_s1 F^max as stored",
+  "PASCAL-S samba_dsub_dec_s2 F^max as stored",
+  "PASCAL-S samba_dsub_lora_s0 F^max as stored",
+  "PASCAL-S samba_dsub_lora_s1 F^max as stored",
+  "PASCAL-S samba_dsub_lora_s2 F^max as stored",
+  "PASCAL-S samba_thurAv_dec_s0 F^max as stored",
+  "PASCAL-S samba_thurBv_dec_s0 F^max as stored",
+  "PASCAL-S samba_thurAv_dec_s1 F^max as stored",
+  "PASCAL-S samba_thurBv_dec_s1 F^max as stored",
+  "PASCAL-S samba_thurAv_dec_s2 F^max as stored",
+  "PASCAL-S samba_thurBv_dec_s2 F^max as stored",
+  "PASCAL-S samba_thurAv_lora_s0 F^max as stored",
+  "PASCAL-S samba_thurBv_lora_s0 F^max as stored",
+  "PASCAL-S samba_thurAv_lora_s1 F^max as stored",
+  "PASCAL-S samba_thurBv_lora_s1 F^max as stored",
+  "PASCAL-S samba_thurAv_lora_s2 F^max as stored",
+  "PASCAL-S samba_thurBv_lora_s2 F^max as stored",
+  "HKU-IS samba_dsub_dec_s0 F^max as stored",
+  "HKU-IS samba_dsub_dec_s1 F^max as stored",
+  "HKU-IS samba_dsub_dec_s2 F^max as stored",
+  "HKU-IS samba_dsub_lora_s0 F^max as stored",
+  "HKU-IS samba_dsub_lora_s1 F^max as stored",
+  "HKU-IS samba_dsub_lora_s2 F^max as stored",
+  "HKU-IS samba_thurAv_dec_s0 F^max as stored",
+  "HKU-IS samba_thurBv_dec_s0 F^max as stored",
+  "HKU-IS samba_thurAv_dec_s1 F^max as stored",
+  "HKU-IS samba_thurBv_dec_s1 F^max as stored",
+  "HKU-IS samba_thurAv_dec_s2 F^max as stored",
+  "HKU-IS samba_thurBv_dec_s2 F^max as stored",
+  "HKU-IS samba_thurAv_lora_s0 F^max as stored",
+  "HKU-IS samba_thurBv_lora_s0 F^max as stored",
+  "HKU-IS samba_thurAv_lora_s1 F^max as stored",
+  "HKU-IS samba_thurBv_lora_s1 F^max as stored",
+  "HKU-IS samba_thurAv_lora_s2 F^max as stored",
+  "HKU-IS samba_thurBv_lora_s2 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_dec_s0 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_dec_s1 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_dec_s2 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_lora_s0 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_lora_s1 F^max as stored",
+  "HRSOD-TE-1k samba_dsub_lora_s2 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_dec_s0 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_dec_s0 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_dec_s1 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_dec_s1 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_dec_s2 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_dec_s2 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_lora_s0 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_lora_s0 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_lora_s1 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_lora_s1 F^max as stored",
+  "HRSOD-TE-1k samba_thurAv_lora_s2 F^max as stored",
+  "HRSOD-TE-1k samba_thurBv_lora_s2 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_dec_s0 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_dec_s1 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_dec_s2 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_lora_s0 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_lora_s1 F^max as stored",
+  "UHRSD-TE-1k samba_dsub_lora_s2 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_dec_s0 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_dec_s0 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_dec_s1 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_dec_s1 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_dec_s2 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_dec_s2 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_lora_s0 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_lora_s0 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_lora_s1 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_lora_s1 F^max as stored",
+  "UHRSD-TE-1k samba_thurAv_lora_s2 F^max as stored",
+  "UHRSD-TE-1k samba_thurBv_lora_s2 F^max as stored",
+  "THUR15K samba_dsub_dec_s0 F^max as stored",
+  "THUR15K samba_dsub_dec_s1 F^max as stored",
+  "THUR15K samba_dsub_dec_s2 F^max as stored",
+  "THUR15K samba_dsub_lora_s0 F^max as stored",
+  "THUR15K samba_dsub_lora_s1 F^max as stored",
+  "THUR15K samba_dsub_lora_s2 F^max as stored",
+  "THUR15K-B samba_thurAv_dec_s0 F^max as stored",
+  "THUR15K-A samba_thurBv_dec_s0 F^max as stored",
+  "THUR15K-B samba_thurAv_dec_s1 F^max as stored",
+  "THUR15K-A samba_thurBv_dec_s1 F^max as stored",
+  "THUR15K-B samba_thurAv_dec_s2 F^max as stored",
+  "THUR15K-A samba_thurBv_dec_s2 F^max as stored",
+  "THUR15K-B samba_thurAv_lora_s0 F^max as stored",
+  "THUR15K-A samba_thurBv_lora_s0 F^max as stored",
+  "THUR15K-B samba_thurAv_lora_s1 F^max as stored",
+  "THUR15K-A samba_thurBv_lora_s1 F^max as stored",
+  "THUR15K-B samba_thurAv_lora_s2 F^max as stored",
+  "THUR15K-A samba_thurBv_lora_s2 F^max as stored"
+ ],
+ "reading": "on Dec 30 2026 before any THUR15K run had finished:\n  (i)   On THUR15K, thur_m - duts_m > 0 with a 95% interval above zero: training on the target's own source finds room\n        that DUTS-TR training does not.\n  (ii)  On DUTS-TE and DUT-OMRON (the DUTS group), thur_m - duts_m < 0 with a 95% interval below zero: part of the\n        DUTS-TR gain there is tied to the DUTS source.\n  Both (i) and (ii) for a method: its room is largely source-specific labeling. On ECSSD, PASCAL-S, HKU-IS, HRSOD-TE\n  and UHRSD-TE (sources of neither), similar gains of the two groups indicate refinement that carries across sources.\n  The THUR halves are a third of DUTS-TR's size, which favors DUTS-TR on every set; size cannot produce (i).",
+ "duts_sub": true,
+ "thresholds": {
+  "sod": 231,
+  "samba_dsub_dec_s0": 181,
+  "samba_dsub_dec_s1": 210,
+  "samba_dsub_dec_s2": 222,
+  "samba_dsub_lora_s0": 199,
+  "samba_dsub_lora_s1": 195,
+  "samba_dsub_lora_s2": 204,
+  "samba_thurAv_dec_s0": 57,
+  "samba_thurBv_dec_s0": 59,
+  "samba_thurAv_dec_s1": 59,
+  "samba_thurBv_dec_s1": 69,
+  "samba_thurAv_dec_s2": 64,
+  "samba_thurBv_dec_s2": 60,
+  "samba_thurAv_lora_s0": 37,
+  "samba_thurBv_lora_s0": 51,
+  "samba_thurAv_lora_s1": 42,
+  "samba_thurBv_lora_s1": 33,
+  "samba_thurAv_lora_s2": 41,
+  "samba_thurBv_lora_s2": 44
+ },
+ "reading_result": {
+  "dec": {
+   "i_thur_better_on_thur": true,
+   "ii_duts_better_on_duts_group": true,
+   "source_specific": true
+  },
+  "lora": {
+   "i_thur_better_on_thur": true,
+   "ii_duts_better_on_duts_group": true,
+   "source_specific": true
+  }
+ }
+}
